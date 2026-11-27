@@ -1,0 +1,11 @@
+node_modules/
+web/node_modules/
+web/dist/
+web/.vite/
+api/dist/
+.env
+.env.*
+!.env.example
+coverage/
+.DS_Store
+Thumbs.db

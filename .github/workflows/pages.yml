@@ -1,0 +1,77 @@
+name: Build and deploy GitHub Pages
+
+on:
+  push:
+    branches: [main, briefings]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out application code from main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: app
+
+      - name: Check out published briefings branch when it exists
+        id: content
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          ref: briefings
+          path: published-briefings
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/web/package-lock.json
+
+      - name: Install dependencies
+        working-directory: app/web
+        run: npm ci
+
+      - name: Build SPA
+        working-directory: app/web
+        env:
+          VITE_API_URL: ${{ vars.API_URL }}
+        run: npm run build
+
+      - name: Compile and validate published briefings
+        run: |
+          if [ "${{ steps.content.outcome }}" = "success" ]; then
+            node app/scripts/build-briefings.mjs published-briefings/briefings app/web/dist/briefings.json
+          else
+            node app/scripts/build-briefings.mjs app/briefings app/web/dist/briefings.json
+          fi
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: app/web/dist
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,1138 @@
+import {
+  createChart,
+  CandlestickSeries,
+  HistogramSeries,
+  LineSeries,
+  ColorType,
+  CrosshairMode,
+} from "lightweight-charts";
+import "./style.css";
+
+const API = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+const initialSymbols = [
+  "AAPL",
+  "NVDA",
+  "MSFT",
+  "AMZN",
+  "GOOGL",
+  "META",
+  "TSLA",
+  "QQQ",
+  "BTC/USD",
+  "ETH/USD",
+  "NDX",
+];
+const names = {
+  AAPL: "Apple Inc.",
+  NVDA: "NVIDIA Corp.",
+  MSFT: "Microsoft",
+  AMZN: "Amazon.com",
+  GOOGL: "Alphabet A",
+  META: "Meta Platforms",
+  TSLA: "Tesla Inc.",
+  QQQ: "Invesco QQQ",
+  "BTC/USD": "Bitcoin / US-Dollar",
+  "ETH/USD": "Ethereum / US-Dollar",
+  NDX: "NASDAQ 100",
+  SWKS: "Skyworks Solutions",
+  TSM: "Taiwan Semiconductor",
+  SONY: "Sony Group",
+  HNHPF: "Hon Hai Precision Industry (Foxconn)",
+};
+const entitySymbols = {
+  "APPLE INC.": "AAPL",
+  APPLE: "AAPL",
+  "SKYWORKS SOLUTIONS": "SWKS",
+  "SKYWORKS SOLUTIONS INCORPORATED": "SWKS",
+  "TAIWAN SEMICONDUCTOR MANUFACTURING COMPANY LIMITED": "TSM",
+  "TAIWAN SEMICONDUCTOR MANUFACTURING CO.": "TSM",
+  "SONY CORPORATION": "SONY",
+  "HON HAI PRECISION INDUSTRY COMPANY LIMITED (FOXCONN)": "HNHPF",
+  FOXCONN: "HNHPF",
+  NVIDIA: "NVDA",
+  "NVIDIA CORPORATION": "NVDA",
+};
+const seed = {
+  AAPL: 228.87,
+  NVDA: 142.01,
+  MSFT: 415.32,
+  AMZN: 225.94,
+  GOOGL: 174.22,
+  META: 612.77,
+  TSLA: 352.56,
+  QQQ: 518.49,
+  "BTC/USD": 96384,
+  "ETH/USD": 3618.4,
+  NDX: 21804.3,
+  SWKS: 94,
+  TSM: 185,
+  SONY: 24,
+  HNHPF: 16,
+};
+const state = {
+  symbols: [...initialSymbols],
+  selected: "NVDA",
+  interval: "1d",
+  view: "chart",
+  prices: {},
+  changes: {},
+  bars: [],
+  stream: null,
+  session: null,
+  commandOpen: false,
+  chatMessages: [],
+  briefs: [],
+  supply: [],
+};
+const $ = (s, root = document) => root.querySelector(s);
+const fmt = (v, s = "") =>
+  Number.isFinite(Number(v))
+    ? `$${Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+    : "—";
+const esc = (s = "") =>
+  String(s).replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
+  );
+
+document.querySelector("#app").innerHTML = `
+  <header class="topbar">
+    <a class="brand" href="#"><span class="brand-mark">M</span><span>MARKT<span class="brand-sub">TERMINAL</span></span></a>
+    <div class="market-state"><i class="live-dot" id="market-dot"></i><span>MARKTDATEN</span><b id="market-mode">DEMO</b><span class="top-divider"></span><span class="clock" id="clock">--:--:-- ET</span></div>
+    <div class="top-actions"><button class="icon-btn" aria-label="Suche öffnen" title="Suche (/)" data-action="search"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg></button><button class="profile" id="profile" aria-label="Anmelden" title="Datenanbieter verbinden" data-action="login">↗</button></div>
+  </header>
+  <nav class="main-nav"><div class="nav-links"><button class="nav-item active" data-view="chart">MÄRKTE</button><button class="nav-item" data-view="splc">SPLC</button><button class="nav-item" data-view="research">RESEARCH</button><button class="nav-item" data-view="copilot">COPILOT <span class="new-mark">AI</span></button></div><div class="nav-right"><span>US-MÄRKTE</span><span class="session-pill"><i></i> NYSE · NASDAQ</span></div></nav>
+  <main class="workspace">
+    <aside class="watch-panel panel"><div class="panel-heading"><div><span class="eyebrow">MARKTÜBERSICHT</span><h2>Watchlist <span id="watch-count">11</span></h2></div><button class="subtle-icon" title="Symbol hinzufügen" aria-label="Symbol hinzufügen" data-action="add">+</button></div><label class="watch-search"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input id="watch-filter" placeholder="Symbol suchen…" aria-label="Watchlist filtern"><kbd>⌘ K</kbd></label><div class="watch-columns"><span>SYMBOL</span><span>LETZTER KURS</span><span>ÄND. %</span></div><div id="watch-list" class="watch-list"></div><div class="watch-footer"><span><i class="live-dot"></i> KURSE · API / DEMO</span><button data-action="edit-watch">BEARBEITEN</button></div></aside>
+    <section class="center-column"><section class="instrument panel"><div class="instrument-top"><div><div class="instrument-name"><span class="instrument-icon" id="ticker-icon">N</span><span id="ticker-title">NVIDIA Corporation</span><span class="venue" id="venue">NASDAQ</span></div><div class="ticker-label" id="ticker-sub">NVDA · NVIDIA CORP.</div></div><button class="star-btn" title="Zur Watchlist hinzufügen" aria-label="Zur Watchlist hinzufügen" data-action="star">☆</button></div><div class="quote-row"><div class="quote-price" id="quote-price">—</div><div class="quote-change" id="quote-change">—</div><span class="quote-meta">LETZTER INTERVALLBALKEN</span><div class="quote-extra"><span>VOLUMEN <b id="quote-volume">—</b></span><span>MARKTKAP. <b id="quote-cap">—</b></span></div></div></section>
+    <section class="chart-panel panel"><div class="chart-toolbar"><div class="range-tabs" role="group" aria-label="Chart-Zeitraum">${["1m", "5m", "15m", "1h", "1d", "1w"].map((x, i) => `<button data-interval="${x}" class="${x === "1d" ? "selected" : ""}">${x.toUpperCase()}</button>`).join("")}</div><div class="chart-tools"><button class="tool-btn selected" data-charttype="candle" title="Kerzenchart">▥ <span>KERZEN</span></button><span class="tool-sep"></span><button class="tool-btn" data-action="indicator">＋ <span>INDIKATOREN</span></button><button class="tool-btn" data-action="fullscreen" title="Chart vergrößern">⛶</button></div></div><div class="chart-legend"><span><i class="legend-square up"></i> OPEN <b id="ohlc-o">—</b></span><span><i class="legend-square down"></i> HIGH <b id="ohlc-h">—</b></span><span>LOW <b id="ohlc-l">—</b></span><span>CLOSE <b id="ohlc-c">—</b></span><span class="legend-volume">VOLUME <b id="ohlc-v">—</b></span></div><div class="chart-wrap"><div id="price-chart"></div><div id="chart-empty" class="chart-empty" hidden><span>◌</span><b>Keine Kursdaten verfügbar</b><small>Die Verbindung wird erneut versucht.</small></div></div><div class="chart-foot"><span>Quelle: <b id="chart-source">MARKT-DATEN</b></span><span>Währung: USD</span></div></section>
+    <section class="lower-grid"><article class="panel mini-panel"><div class="mini-heading"><div><span class="eyebrow">TECHNISCHE ANALYSE</span><h3>Indikatoren</h3></div></div><div class="indicator-list" id="indicator-list"><button class="indicator-chip active" data-indicator="SMA 20">SMA <span>20</span><b>×</b></button><button class="indicator-chip" data-indicator="SMA 50">SMA <span>50</span><b>+</b></button><button class="indicator-chip" data-indicator="SMA 200">SMA <span>200</span><b>+</b></button><button class="indicator-chip active" data-indicator="RSI 14">RSI <span>14</span><b>×</b></button><button class="indicator-chip" data-indicator="ATR 14">ATR <span>14</span><b>+</b></button><button class="indicator-chip" data-indicator="VWAP">VWAP <b>+</b></button><button class="indicator-chip" data-indicator="QQQ REL">QQQ REL <b>+</b></button></div><div class="indicator-note" id="indicator-values">RSI 14: — · VWAP-Anker: sichtbares Zeitfenster</div></article><article class="panel mini-panel market-snapshot"><div class="mini-heading"><div><span class="eyebrow">MARKTDATEN</span><h3>Letzter Kursbalken</h3></div><span class="as-of" id="as-of-label">—</span></div><div class="stats-grid"><div><span>HOCH</span><b id="stat-high">—</b></div><div><span>TIEF</span><b id="stat-low">—</b></div><div><span>ERÖFFNUNG</span><b id="stat-open">—</b></div><div><span>VORHERIGER SCHLUSS</span><b id="stat-prev">—</b></div></div></article></section></section>
+    <aside class="right-column" id="right-column"><section class="panel movers"><div class="side-heading"><div><span class="eyebrow">MARKT PULS</span><h3>Watchlist-Momentum</h3></div><button class="text-btn" data-view="research">RESEARCH →</button></div><div class="mover-tabs"><button class="selected">BEOBACHTET</button></div><div class="mover-list" id="movers"></div><div class="side-foot">WATCHLIST · KEIN MARKT-SCANNER</div></section><section class="panel news-panel"><div class="side-heading"><div><span class="eyebrow">ÜBERBLICK</span><h3>Markt-Updates</h3></div><button class="text-btn" data-view="research">ALLE →</button></div><div class="news-list" id="news-list"></div></section><section class="panel copilot-card"><div class="copilot-head"><span class="ai-spark">✳</span><div><b>MARKT COPILOT</b><span>KI-gestützte Marktanalyse</span></div><span class="beta">BETA</span></div><div class="prompt-pills"><button data-prompt="Fasse die heutige Marktbewegung zusammen.">Tagesausblick</button><button data-prompt="Was bewegt ${state.selected} heute?">${state.selected} analysieren</button></div><button class="ask-btn" data-view="copilot">FRAGE STELLEN <span>→</span></button></section></aside>
+    <section class="splc-workspace" id="splc-workspace" hidden></section>
+  </main>
+  <footer class="statusbar"><div><span class="status-led" id="connection-dot"></span><span id="connection-label">DEMO-DATEN · LOKAL</span><span class="status-divider"></span>KEIN HANDELSMODUL</div><div><span>NYSE</span><b>09:30–16:00 ET</b><span class="status-divider"></span><span>NASDAQ</span><b>09:30–16:00 ET</b></div><div><span>MARKT-DATEN FÜR INFORMATIONEN</span><span class="status-divider"></span>© 2025 MARKT TERMINAL</div></footer>
+  <div class="toast" id="toast" role="status"></div><dialog id="command-dialog" class="command-dialog"><form method="dialog"><div class="command-title"><span class="brand-mark">M</span><b>Terminal-Befehl</b><kbd>ESC</kbd></div><div class="command-input-wrap"><span>›</span><input id="command-input" autocomplete="off" placeholder="Symbol oder Befehl eingeben…" aria-label="Terminal-Befehl"></div><div class="command-hints"><span>BEISPIELE</span><button type="button" data-command="NVDA">NVDA</button><button type="button" data-command="QQQ">QQQ</button><button type="button" data-command="BTC/USD">BTC/USD</button><button type="button" data-command="RESEARCH">RESEARCH</button></div><button class="dialog-close" value="cancel" aria-label="Schließen">×</button></form></dialog>
+  <dialog id="add-dialog" class="small-dialog"><form method="dialog"><h3>Symbol zur Watchlist</h3><p>Gib ein Börsensymbol ein, zum Beispiel AAPL oder BTC/USD.</p><input id="add-input" placeholder="SYMBOL" aria-label="Börsensymbol"><div class="dialog-actions"><button class="secondary-btn" value="cancel">ABBRECHEN</button><button class="primary-btn" id="confirm-add" value="default">HINZUFÜGEN</button></div><button class="dialog-close" value="cancel" aria-label="Schließen">×</button></form></dialog>
+  <dialog id="chat-dialog" class="chat-dialog"><div class="chat-shell"><div class="chat-top"><div><span class="ai-spark">✳</span><b>MARKT COPILOT</b><span class="beta">BETA</span></div><button class="dialog-close" data-action="close-chat" aria-label="Schließen">×</button></div><div class="chat-context">KONTEXT <b id="chat-context">NVDA · 1D</b></div><div class="chat-body" id="chat-body"><div class="chat-welcome"><span class="ai-spark">✳</span><b>Was möchtest du über die Märkte wissen?</b><p>Ich kann Kurse einordnen, Unternehmensmeldungen zusammenfassen und Kennzahlen erklären.</p><button data-prompt="Fasse die heutige Marktbewegung zusammen.">Fasse die heutige Marktbewegung zusammen</button><button data-prompt="Was sind die wichtigsten Risiken für ${state.selected}?">Welche Risiken gibt es für ${state.selected}?</button></div></div><form class="chat-form" id="chat-form"><input id="chat-input" placeholder="Frage zu Märkten oder Symbolen…" aria-label="Nachricht an Markt Copilot"><button aria-label="Senden">↑</button></form><div class="chat-disclaimer">KI-Antworten können Fehler enthalten. Keine Anlageberatung.</div></div></dialog>
+`;
+
+let chart,
+  candles,
+  volumeSeries,
+  indicatorSeries = {},
+  resizeObserver;
+function initChart() {
+  const el = $("#price-chart");
+  chart = createChart(el, {
+    width: el.clientWidth || 700,
+    height: el.clientHeight || 400,
+    layout: {
+      background: { type: ColorType.Solid, color: "#0b0f15" },
+      textColor: "#748091",
+      fontFamily: "IBM Plex Mono, monospace",
+      fontSize: 10,
+    },
+    grid: { vertLines: { color: "#151b24" }, horzLines: { color: "#151b24" } },
+    crosshair: {
+      mode: CrosshairMode.Normal,
+      vertLine: { color: "#566273", labelBackgroundColor: "#242d39" },
+      horzLine: { color: "#566273", labelBackgroundColor: "#242d39" },
+    },
+    rightPriceScale: {
+      borderColor: "#202833",
+      scaleMargins: { top: 0.1, bottom: 0.23 },
+    },
+    leftPriceScale: { visible: true, borderColor: "#202833" },
+    timeScale: {
+      borderColor: "#202833",
+      timeVisible: true,
+      secondsVisible: false,
+      rightOffset: 3,
+    },
+    localization: {
+      locale: "de-DE",
+      priceFormatter: (v) =>
+        "$" +
+        v.toLocaleString("en-US", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        }),
+    },
+  });
+  candles = chart.addSeries(CandlestickSeries, {
+    upColor: "#31c48d",
+    downColor: "#ee6675",
+    borderUpColor: "#31c48d",
+    borderDownColor: "#ee6675",
+    wickUpColor: "#31c48d",
+    wickDownColor: "#ee6675",
+    priceLineColor: "#718096",
+    lastValueVisible: true,
+  });
+  volumeSeries = chart.addSeries(HistogramSeries, {
+    priceScaleId: "",
+    priceFormat: { type: "volume" },
+    lastValueVisible: false,
+    priceLineVisible: false,
+    scaleMargins: { top: 0.83, bottom: 0 },
+  });
+  indicatorSeries = {
+    "SMA 20": chart.addSeries(LineSeries, {
+      color: "#dca94c",
+      lineWidth: 1,
+      priceLineVisible: false,
+      lastValueVisible: false,
+      crosshairMarkerVisible: false,
+    }),
+    "SMA 50": chart.addSeries(LineSeries, {
+      color: "#6fa7e7",
+      lineWidth: 1,
+      priceLineVisible: false,
+      lastValueVisible: false,
+      crosshairMarkerVisible: false,
+    }),
+    "SMA 200": chart.addSeries(LineSeries, {
+      color: "#bd85dc",
+      lineWidth: 1,
+      priceLineVisible: false,
+      lastValueVisible: false,
+      crosshairMarkerVisible: false,
+    }),
+    VWAP: chart.addSeries(LineSeries, {
+      color: "#e48953",
+      lineWidth: 1,
+      priceLineVisible: false,
+      lastValueVisible: false,
+      crosshairMarkerVisible: false,
+    }),
+    "QQQ REL": chart.addSeries(LineSeries, {
+      color: "#79c9c4",
+      lineWidth: 1,
+      priceLineVisible: false,
+      lastValueVisible: false,
+      crosshairMarkerVisible: false,
+      priceScaleId: "left",
+    }),
+    "ASSET REL": chart.addSeries(LineSeries, {
+      color: "#e8d28b",
+      lineWidth: 1,
+      priceLineVisible: false,
+      lastValueVisible: false,
+      crosshairMarkerVisible: false,
+      priceScaleId: "left",
+    }),
+  };
+  chart.subscribeCrosshairMove((param) => {
+    const b = param.seriesData.get(candles);
+    if (!b) return;
+    $("#ohlc-o").textContent = "$" + b.open.toFixed(2);
+    $("#ohlc-h").textContent = "$" + b.high.toFixed(2);
+    $("#ohlc-l").textContent = "$" + b.low.toFixed(2);
+    $("#ohlc-c").textContent = "$" + b.close.toFixed(2);
+    $("#ohlc-v").textContent =
+      param.seriesData.get(volumeSeries)?.value?.toLocaleString("de-DE") || "—";
+  });
+  resizeObserver = new ResizeObserver((entries) => {
+    const { width, height } = entries[0].contentRect;
+    if (width && height) chart.applyOptions({ width, height });
+  });
+  resizeObserver.observe(el);
+}
+function mockBars(symbol, interval) {
+  const now = Math.floor(Date.now() / 1000),
+    base = state.prices[symbol] || seed[symbol] || 100;
+  const step =
+    { "1m": 60, "5m": 300, "15m": 900, "1h": 3600, "1d": 86400, "1w": 604800 }[
+      interval
+    ] || 86400;
+  let p = base * 0.91;
+  return Array.from({ length: 120 }, (_, i) => {
+    const time = Math.floor((now - (119 - i) * step) / step) * step;
+    const wave =
+      Math.sin(i * 0.31) * 0.004 + Math.cos(i * 0.13) * 0.003 + 0.0003;
+    const open = p,
+      close = p * (1 + wave);
+    const high = Math.max(open, close) * (1 + Math.random() * 0.004),
+      low = Math.min(open, close) * (1 - Math.random() * 0.004);
+    p = close;
+    return {
+      time,
+      open: +open.toFixed(2),
+      high: +high.toFixed(2),
+      low: +low.toFixed(2),
+      close: +close.toFixed(2),
+      volume: Math.round(800000 + Math.random() * 3500000),
+    };
+  });
+}
+function normalizeBars(bars = []) {
+  return bars
+    .map((b) => ({
+      ...b,
+      time:
+        typeof b.time === "string"
+          ? Math.floor(Date.parse(b.time) / 1000)
+          : b.time,
+    }))
+    .filter((b) => Number.isFinite(b.time));
+}
+async function loadBars() {
+  const symbol = state.selected,
+    interval = state.interval;
+  $("#chart-empty").hidden = true;
+  try {
+    const res = await fetch(
+      `${API}/api/bars?symbol=${encodeURIComponent(symbol)}&interval=${interval}`,
+      { headers: authHeaders() },
+    );
+    if (!res.ok) throw new Error();
+    const data = await res.json();
+    if (symbol !== state.selected || interval !== state.interval) return;
+    state.bars = normalizeBars(data.bars || []);
+    $("#chart-source").textContent = data.source || "API";
+    state.dataMode = "api";
+    $("#market-mode").textContent = "API";
+    $("#market-dot").classList.add("connected");
+    $("#connection-dot").classList.add("connected");
+    $("#connection-label").textContent = state.session?.user?.login
+      ? `ANGEMELDET · ${state.session.user.login}`
+      : "API-DATEN";
+  } catch {
+    if (!demoAllowed()) {
+      state.bars = [];
+      $("#chart-source").textContent = "KEINE VERBINDUNG";
+      $("#chart-empty").hidden = false;
+      $("#chart-empty b").textContent = "Keine Kursdaten verfügbar";
+      $("#chart-empty small").textContent = "Anmeldung oder Verbindung prüfen.";
+      $("#market-mode").textContent = "GETRENNT";
+      $("#market-dot").classList.remove("connected");
+      $("#connection-dot").classList.remove("connected");
+    } else {
+      state.bars = mockBars(symbol, interval);
+      $("#chart-source").textContent = "DEMO-DATEN";
+      state.dataMode = "demo";
+      $("#market-mode").textContent = "DEMO";
+      $("#market-dot").classList.remove("connected");
+      $("#connection-dot").classList.remove("connected");
+    }
+  }
+  candles.setData(state.bars);
+  volumeSeries.setData(
+    state.bars.map((b) => ({
+      time: b.time,
+      value: b.volume || 0,
+      color:
+        b.close >= b.open ? "rgba(49,196,141,.28)" : "rgba(238,102,117,.28)",
+    })),
+  );
+  applyIndicators();
+  chart.timeScale().fitContent();
+  const last = state.bars.at(-1),
+    prev = state.bars.at(-2);
+  if (last) {
+    updateQuote(
+      last.close,
+      prev?.close ? (last.close / prev.close - 1) * 100 : undefined,
+    );
+    $("#stat-high").textContent = "$" + last.high.toFixed(2);
+    $("#stat-low").textContent = "$" + last.low.toFixed(2);
+    $("#stat-open").textContent = "$" + last.open.toFixed(2);
+    $("#stat-prev").textContent = prev ? "$" + prev.close.toFixed(2) : "—";
+    $("#as-of-label").textContent = interval.toUpperCase();
+    drawWatchlist($("#watch-filter").value);
+    drawMovers();
+  } else {
+    $("#quote-price").textContent = "—";
+    $("#quote-change").innerHTML = "—";
+    $("#stat-high").textContent =
+      $("#stat-low").textContent =
+      $("#stat-open").textContent =
+      $("#stat-prev").textContent =
+        "—";
+    $("#chart-empty").hidden = false;
+  }
+}
+function activeIndicator(name) {
+  return Boolean(
+    document
+      .querySelector(`[data-indicator="${name}"]`)
+      ?.classList.contains("active"),
+  );
+}
+function applyIndicators() {
+  const bars = state.bars;
+  for (const [name, series] of Object.entries(indicatorSeries)) {
+    if (name === "ASSET REL") {
+      if (activeIndicator("QQQ REL") && bars.length) {
+        const base = bars[0].close || 1;
+        series.setData(
+          bars.map((b) => ({
+            time: b.time,
+            value: +((100 * b.close) / base).toFixed(2),
+          })),
+        );
+      } else series.setData([]);
+      continue;
+    }
+    if (!activeIndicator(name) || !bars.length) {
+      series.setData([]);
+      continue;
+    }
+    if (name.startsWith("SMA ")) {
+      const n = Number(name.slice(4));
+      series.setData(
+        bars.flatMap((b, i) =>
+          i + 1 >= n
+            ? [
+                {
+                  time: b.time,
+                  value: +(
+                    bars
+                      .slice(i - n + 1, i + 1)
+                      .reduce((a, x) => a + x.close, 0) / n
+                  ).toFixed(2),
+                },
+              ]
+            : [],
+        ),
+      );
+    } else if (name === "VWAP") {
+      let pv = 0,
+        vol = 0;
+      series.setData(
+        bars.map((b) => {
+          const v = b.volume || 1,
+            typical = (b.high + b.low + b.close) / 3;
+          pv += typical * v;
+          vol += v;
+          return { time: b.time, value: +(pv / vol).toFixed(2) };
+        }),
+      );
+    } else if (name === "QQQ REL") {
+      loadComparison(bars, state.interval, state.selected);
+    }
+  }
+  if (!bars.length) {
+    $("#indicator-values").textContent = "Keine Kursdaten für Indikatoren.";
+    return;
+  }
+  const closes = bars.map((b) => b.close),
+    deltas = closes.slice(1).map((v, i) => v - closes[i]),
+    changes = deltas.slice(-14),
+    gains =
+      changes.reduce((a, v) => a + Math.max(0, v), 0) / (changes.length || 1),
+    losses =
+      changes.reduce((a, v) => a + Math.max(0, -v), 0) / (changes.length || 1),
+    rsi = losses === 0 ? 100 : 100 - 100 / (1 + gains / losses);
+  const ranges = bars
+    .slice(-14)
+    .map((b, i) =>
+      Math.max(
+        b.high - b.low,
+        i
+          ? Math.abs(b.high - bars[Math.max(0, bars.length - 14) + i - 1].close)
+          : 0,
+        i
+          ? Math.abs(b.low - bars[Math.max(0, bars.length - 14) + i - 1].close)
+          : 0,
+      ),
+    );
+  const atr = ranges.length
+    ? ranges.reduce((a, v) => a + v, 0) / ranges.length
+    : 0;
+  const values = [];
+  if (activeIndicator("RSI 14")) values.push(`RSI 14: ${rsi.toFixed(1)}`);
+  if (activeIndicator("ATR 14")) values.push(`ATR 14: $${atr.toFixed(2)}`);
+  values.push("VWAP-Anker: sichtbares Zeitfenster");
+  $("#indicator-values").textContent = values.join("   ·   ");
+}
+async function loadComparison(bars, interval, symbol) {
+  const series = indicatorSeries["QQQ REL"];
+  if (symbol === "QQQ") {
+    series.setData(
+      bars.map((b) => ({
+        time: b.time,
+        value: +((100 * b.close) / (bars[0]?.close || b.close)).toFixed(2),
+      })),
+    );
+    return;
+  }
+  let compare;
+  try {
+    const r = await fetch(`${API}/api/bars?symbol=QQQ&interval=${interval}`, {
+      headers: authHeaders(),
+    });
+    if (!r.ok) throw new Error();
+    compare = normalizeBars((await r.json()).bars || []);
+  } catch {
+    if (!demoAllowed()) {
+      series.setData([]);
+      return;
+    }
+    compare = mockBars("QQQ", interval);
+  }
+  if (
+    symbol !== state.selected ||
+    bars !== state.bars ||
+    !activeIndicator("QQQ REL")
+  )
+    return;
+  const base = compare[0]?.close || 1,
+    aligned = new Map(compare.map((b) => [b.time, b.close]));
+  series.setData(
+    bars.map((b, i) => {
+      const q =
+        aligned.get(b.time) ??
+        compare[Math.min(i, compare.length - 1)]?.close ??
+        base;
+      return { time: b.time, value: +((100 * q) / base).toFixed(2) };
+    }),
+  );
+}
+function authHeaders() {
+  const token =
+    localStorage.getItem("markt-token") ||
+    location.hash.match(/token=([^&]+)/)?.[1];
+  return token ? { Authorization: `Bearer ${decodeURIComponent(token)}` } : {};
+}
+function demoAllowed() {
+  return !localStorage.getItem("markt-token") && !state.session?.user?.id;
+}
+function updateQuote(price, change) {
+  state.prices[state.selected] = Number(price);
+  $("#quote-price").textContent = fmt(price, state.selected);
+  if (change !== undefined) state.changes[state.selected] = Number(change);
+  const pct = change ?? state.changes[state.selected];
+  if (pct === undefined) {
+    $("#quote-change").textContent = "—";
+    $("#quote-change").className = "quote-change";
+    return;
+  }
+  const amount = (Number(price) * pct) / (100 + pct);
+  $("#quote-change").innerHTML =
+    `${pct >= 0 ? "+" : ""}${amount.toFixed(2)} <span>(${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%)</span>`;
+  $("#quote-change").className =
+    `quote-change ${pct >= 0 ? "positive" : "negative"}`;
+}
+function drawWatchlist(filter = "") {
+  const list = $("#watch-list");
+  const symbols = state.symbols.filter((s) =>
+    `${s} ${names[s] || ""}`.toLowerCase().includes(filter.toLowerCase()),
+  );
+  $("#watch-count").textContent = state.symbols.length;
+  list.innerHTML =
+    symbols
+      .map((s) => {
+        const p = state.prices[s] ?? (demoAllowed() ? seed[s] : undefined),
+          ch = state.changes[s];
+        return `<button class="watch-row ${s === state.selected ? "selected" : ""}" data-symbol="${esc(s)}"><span class="watch-symbol"><i class="asset-dot ${s.includes("/") ? "crypto" : s === "NDX" || s === "QQQ" ? "index" : ""}"></i><span><b>${esc(s)}</b><small>${esc(names[s] || s.toUpperCase() + " INC.")}</small></span></span><span class="watch-price">${fmt(p, s)}</span><span class="watch-change ${ch == null ? "" : ch >= 0 ? "positive" : "negative"}">${ch == null ? "—" : `${ch > 0 ? "+" : ""}${ch.toFixed(2)}%`}</span></button>`;
+      })
+      .join("") || '<div class="empty-list">Kein Symbol gefunden.</div>';
+}
+function drawMovers() {
+  const movers = state.symbols
+    .filter((s) => Number.isFinite(state.changes[s]))
+    .sort((a, b) => state.changes[b] - state.changes[a])
+    .slice(0, 5);
+  $("#movers").innerHTML = movers.length
+    ? movers
+        .map((s) => {
+          const c = state.changes[s];
+          return `<button class="mover-row" data-symbol="${esc(s)}"><span><b>${esc(s)}</b><small>${esc(names[s] || s)}</small></span><span class="sparkline">${[7, 8, 7, 9, 8, 10].map((n) => `<i style="height:${n}px;background:${c >= 0 ? "var(--green)" : "var(--red)"}"></i>`).join("")}</span><b class="${c >= 0 ? "positive" : "negative"}">${c > 0 ? "+" : ""}${c.toFixed(2)}%</b></button>`;
+        })
+        .join("")
+    : '<div class="briefing-empty"><span>WATCHLIST-MOMENTUM</span><b>Noch keine Kursveränderungen</b><small>Werte erscheinen nach dem Laden von Kursdaten.</small></div>';
+}
+function renderNews() {
+  const items = state.briefs.slice(0, 4);
+  $("#news-list").innerHTML = items.length
+    ? items
+        .map(
+          (n) =>
+            `<article class="news-item"><span class="news-time">${esc(n.date || "HEUTE")} ${n.symbols?.[0] ? " · " + esc(n.symbols[0]) : ""}</span><b>${esc(n.title)}</b><p>${esc(n.text || "")}</p></article>`,
+        )
+        .join("")
+    : `<div class="briefing-empty"><span>RESEARCH-FEED</span><b>Keine Markt-Updates verfügbar</b><small>Veröffentlichte Briefings werden hier angezeigt.</small></div>`;
+}
+function renderView(view) {
+  state.view = view;
+  document
+    .querySelectorAll(".nav-item")
+    .forEach((b) => b.classList.toggle("active", b.dataset.view === view));
+  $(".workspace").classList.toggle("splc-mode", view === "splc");
+  $("#splc-workspace").hidden = view !== "splc";
+  if (view === "copilot") {
+    $("#right-column").innerHTML = rightDefault;
+    drawMovers();
+    renderNews();
+    openChat();
+    return;
+  }
+  if (view === "chart") {
+    $("#right-column").innerHTML = rightDefault;
+    drawMovers();
+    renderNews();
+    return;
+  }
+  if (view === "splc") renderSPLC();
+  if (view === "research") {
+    $("#right-column").innerHTML = rightDefault;
+    renderResearch();
+  }
+}
+const rightDefault = $("#right-column").innerHTML;
+function matchesEntity(value, symbol) {
+  const needle = String(value || "").toUpperCase(),
+    candidates = [symbol, names[symbol] || ""].map((v) => v.toUpperCase());
+  return candidates.some(
+    (alias) =>
+      needle.includes(alias) ||
+      alias
+        .split(/\s+/)
+        .filter((w) => w.length > 3)
+        .some((word) => needle.includes(word)),
+  );
+}
+function symbolForEntity(company) {
+  const upper = String(company || "").toUpperCase();
+  return (
+    Object.entries(entitySymbols).find(
+      ([key]) => upper.includes(key) || key.includes(upper),
+    )?.[1] ||
+    Object.entries(names).find(
+      ([, name]) =>
+        upper.includes(name.toUpperCase()) ||
+        name.toUpperCase().includes(upper),
+    )?.[0] ||
+    ""
+  );
+}
+function renderSPLC() {
+  const symbol = state.selected,
+    title = names[symbol] || symbol;
+  const rows = state.supply
+    .filter(
+      (x) =>
+        matchesEntity(x.supplier, symbol) ||
+        matchesEntity(x.customer, symbol) ||
+        String(x.supplierSymbol || "").toUpperCase() === symbol ||
+        String(x.customerSymbol || "").toUpperCase() === symbol,
+    )
+    .slice(0, 50);
+  const suppliers = rows.filter(
+    (x) =>
+      !matchesEntity(x.supplier, symbol) &&
+      (matchesEntity(x.customer, symbol) ||
+        String(x.customerSymbol || "").toUpperCase() === symbol),
+  );
+  const customers = rows.filter(
+    (x) =>
+      !matchesEntity(x.customer, symbol) &&
+      (matchesEntity(x.supplier, symbol) ||
+        String(x.supplierSymbol || "").toUpperCase() === symbol),
+  );
+  const card = (item, company, role) => {
+    const next = symbolForEntity(company);
+    return `<article class="supply-node"><button class="node-company" ${next ? `data-symbol="${esc(next)}"` : "disabled"}><span>${esc(company || "Unbekannt")}</span><b aria-hidden="true">→</b></button><span class="node-role">${esc(item.role || role || "")}</span>${item.metric ? `<p>${esc(item.metric)}</p>` : ""}<span class="node-period">${esc(item.period || "ZEITRAUM NICHT ANGEGEBEN")}</span>${item.source?.url ? `<a href="${esc(item.source.url)}" target="_blank" rel="noreferrer">${esc(item.source.title || "Quelle")} ↗</a>` : '<span class="source-missing">Keine Quelle verknüpft</span>'}</article>`;
+  };
+  const empty = (label) =>
+    `<div class="supply-empty"><span class="empty-dash">—</span><b>Keine ${label} erfasst</b><small>Für diese Richtung liegen derzeit keine verknüpften Belege vor.</small></div>`;
+  $("#splc-workspace").innerHTML =
+    `<section class="splc-column"><div class="splc-column-heading"><span class="eyebrow">VORGELAGERTE LIEFERKETTE</span><h2>Zulieferer <span>${suppliers.length}</span></h2></div><div class="supply-list">${suppliers.length ? suppliers.map((x) => card(x, x.supplier, x.role)).join("") : empty("Zulieferer")}</div></section><section class="splc-company"><div class="company-kicker">SUPPLY CHAIN INTELLIGENCE</div><div class="company-monogram">${esc(symbol.replace(/[^A-Z]/g, "").slice(0, 2) || "CO")}</div><span class="company-symbol">${esc(symbol)}</span><h1>${esc(title)}</h1><p>Belegte Geschäftsbeziehungen aus veröffentlichten Quellen. Klicke auf einen verbundenen Teilnehmer, um die Lieferkette um dieses Unternehmen neu anzuordnen.</p><div class="company-counts"><div><b>${suppliers.length}</b><span>ZULIEFERER</span></div><i></i><div><b>${customers.length}</b><span>KUNDEN</span></div></div><span class="company-footnote">${rows.length} BEZIEHUNGEN · ${rows.filter((x) => x.source?.url).length} MIT QUELLE</span></section><section class="splc-column"><div class="splc-column-heading"><span class="eyebrow">NACHGELAGERTE LIEFERKETTE</span><h2>Kunden <span>${customers.length}</span></h2></div><div class="supply-list">${customers.length ? customers.map((x) => card(x, x.customer, x.role)).join("") : empty("Kunden")}</div></section>`;
+}
+function renderResearch() {
+  const items = state.briefs;
+  $("#right-column").innerHTML =
+    `<section class="panel directory-panel"><div class="side-heading"><div><span class="eyebrow">MARKT-RESEARCH</span><h3>Briefings &amp; Analysen</h3></div><span class="beta">${items.length} EINTRÄGE</span></div><p class="directory-intro">Aktuelle Marktberichte mit Symbolbezug und Quellenverweisen.</p>${items.length ? items.map((x) => `<article class="directory-item"><span class="news-time">${esc(x.date || "HEUTE")} ${x.symbols?.length ? " · " + esc(x.symbols.join(", ")) : ""}</span><b>${esc(x.title)}</b><p>${esc(x.text || "")}</p><div class="source-links">${(x.sources || []).map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noreferrer">${esc(s.title || "Quelle")} ↗</a>`).join("")}</div></article>`).join("") : `<div class="directory-empty"><b>Keine Research-Briefings verfügbar</b><span>Veröffentlichte Marktanalysen werden hier zusammengefasst.</span></div>`}</section>`;
+}
+function persistWatchlist() {
+  if (state.session?.user?.id)
+    fetch(`${API}/api/watchlist`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...authHeaders() },
+      body: JSON.stringify({ symbols: state.symbols }),
+    }).catch(() => toast("Watchlist konnte nicht synchronisiert werden."));
+}
+function venueLabel(symbol) {
+  if (symbol === "NDX") return "FRED";
+  if (symbol.endsWith("/USD")) return "KRAKEN";
+  return "US-AKTIEN";
+}
+function selectSymbol(symbol) {
+  symbol = symbol.trim().toUpperCase();
+  if (!symbol) return;
+  if (!/^(?:[A-Z][A-Z0-9.-]{0,9}|(?:BTC|ETH)\/USD|NDX)$/.test(symbol)) {
+    toast("Symbol " + symbol + " nicht in der Watchlist");
+    return;
+  }
+  names[symbol] ||= symbol;
+  if (demoAllowed() && !(symbol in seed))
+    seed[symbol] = 100 + Math.random() * 90;
+  state.selected = symbol;
+  if (symbol === "NDX" && !["1d", "1w"].includes(state.interval)) {
+    state.interval = "1d";
+    document
+      .querySelectorAll("[data-interval]")
+      .forEach((x) =>
+        x.classList.toggle("selected", x.dataset.interval === "1d"),
+      );
+    toast("NDX ist nur täglich oder wöchentlich verfügbar.");
+  }
+  $("#ticker-title").textContent = names[symbol] || symbol;
+  $("#venue").textContent = venueLabel(symbol);
+  $("#ticker-icon").textContent =
+    symbol.replace(/[^A-Z]/g, "").slice(0, 1) || "$";
+  $("#ticker-sub").textContent =
+    `${symbol} · ${(names[symbol] || symbol).toUpperCase()}`;
+  const price =
+    state.prices[symbol] ?? (demoAllowed() ? seed[symbol] : undefined);
+  if (price !== undefined) updateQuote(price);
+  else {
+    $("#quote-price").textContent = "—";
+    $("#quote-change").textContent = "—";
+  }
+  drawWatchlist($("#watch-filter").value);
+  $("#chat-context").textContent =
+    `${symbol} · ${state.interval.toUpperCase()}`;
+  loadBars();
+  if (state.view === "splc") renderSPLC();
+  connectStream();
+}
+let toastTimer;
+function toast(msg) {
+  const el = $("#toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 2400);
+}
+function openChat() {
+  $("#chat-context").textContent =
+    `${state.selected} · ${state.interval.toUpperCase()}`;
+  $("#chat-dialog").showModal();
+  setTimeout(() => $("#chat-input").focus(), 100);
+}
+function appendMessage(role, text) {
+  const div = document.createElement("div");
+  div.className = `chat-message ${role}`;
+  div.innerHTML = `<span>${role === "user" ? "DU" : "✳ COPILOT"}</span><p>${esc(text)}</p>`;
+  $("#chat-body").append(div);
+  div.scrollIntoView({ behavior: "smooth", block: "end" });
+  return div.querySelector("p");
+}
+async function sendChat(message) {
+  if (!message.trim()) return;
+  $(".chat-welcome")?.remove();
+  appendMessage("user", message);
+  $("#chat-input").value = "";
+  const target = appendMessage("assistant", "");
+  target.textContent = "Denke nach …";
+  try {
+    const res = await fetch(`${API}/api/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...authHeaders() },
+      body: JSON.stringify({
+        message,
+        symbol: state.selected,
+        interval: state.interval,
+      }),
+    });
+    if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
+    target.textContent = "";
+    const reader = res.body.getReader(),
+      decoder = new TextDecoder();
+    let buf = "";
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      const lines = buf.split("\n");
+      buf = lines.pop();
+      for (const line of lines)
+        if (line.startsWith("data:")) {
+          const raw = line.slice(5).trim();
+          if (!raw || raw === "[DONE]") continue;
+          try {
+            const packet = JSON.parse(raw);
+            if (packet.error)
+              target.textContent = `Recherche nicht verfügbar: ${packet.error}`;
+            else if (packet.text) {
+              if (target.textContent.startsWith("Recherche nicht verfügbar:"))
+                target.textContent = "";
+              target.textContent += packet.text;
+            }
+          } catch {
+            target.textContent += raw;
+          }
+        }
+    }
+    if (!target.textContent.trim())
+      target.textContent =
+        "Die Anfrage wurde beendet, ohne eine Antwort zurückzugeben.";
+  } catch (error) {
+    target.textContent = state.session?.user?.id
+      ? `Copilot konnte die Anfrage nicht beantworten (${error.message}). Bitte versuche es erneut.`
+      : demoAllowed()
+        ? "Demo-Modus: Für Copilot-Antworten zuerst anmelden und die Verbindung einrichten."
+        : "Anmeldung oder Verbindung prüfen. Dies ist keine Anlageberatung.";
+  }
+}
+function connectStream() {
+  if (!API || !state.session?.user?.id) return;
+  state.stream?.abort();
+  const controller = new AbortController();
+  state.stream = controller;
+  const token = localStorage.getItem("markt-token");
+  const watched = [...new Set([...state.symbols, state.selected])];
+  const symbols =
+    state.interval === "1d" || state.interval === "1w"
+      ? watched
+      : watched.filter((s) => s !== "NDX");
+  if (!symbols.length) return;
+  const url = `${API}/api/stream?symbols=${encodeURIComponent(symbols.join(","))}&interval=${state.interval}`;
+  (async () => {
+    let delay = 1200;
+    while (!controller.signal.aborted) {
+      try {
+        const res = await fetch(url, {
+          headers: token
+            ? { Authorization: `Bearer ${decodeURIComponent(token)}` }
+            : {},
+          signal: controller.signal,
+        });
+        if (!res.ok || !res.body) throw new Error(`stream ${res.status}`);
+        delay = 1200;
+        $("#connection-label").textContent =
+          `ANGEMELDET · ${state.session.user.login}`;
+        const reader = res.body.getReader(),
+          decoder = new TextDecoder();
+        let buffer = "";
+        while (!controller.signal.aborted) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const chunks = buffer.split("\n\n");
+          buffer = chunks.pop();
+          for (const chunk of chunks) {
+            const line = chunk.split("\n").find((x) => x.startsWith("data:"));
+            if (!line) continue;
+            try {
+              const item = JSON.parse(line.slice(5).trim());
+              if (!item.price || !item.symbol) continue;
+              state.prices[item.symbol] = item.price;
+              if (
+                item.symbol === state.selected &&
+                item.bar &&
+                item.interval === state.interval
+              ) {
+                const bar = normalizeBars([item.bar])[0];
+                if (!bar) continue;
+                const last = state.bars.at(-1);
+                const previous =
+                  last?.time === bar.time ? state.bars.at(-2) : last;
+                if (last?.time === bar.time)
+                  state.bars[state.bars.length - 1] = bar;
+                else state.bars.push(bar);
+                if (previous)
+                  updateQuote(
+                    bar.close,
+                    (bar.close / previous.close - 1) * 100,
+                  );
+                else updateQuote(bar.close);
+                candles.update(bar);
+                volumeSeries.update({
+                  time: bar.time,
+                  value: bar.volume || 0,
+                  color:
+                    bar.close >= bar.open
+                      ? "rgba(49,196,141,.28)"
+                      : "rgba(238,102,117,.28)",
+                });
+                drawWatchlist($("#watch-filter").value);
+                drawMovers();
+                applyIndicators();
+                $("#market-mode").textContent = "LIVE";
+                $("#market-dot").classList.add("connected");
+                $("#connection-dot").classList.add("connected");
+                $("#connection-label").textContent =
+                  "LIVE · " + (item.source || "MARKTDATEN");
+              } else drawWatchlist($("#watch-filter").value);
+            } catch {}
+          }
+        }
+        if (!controller.signal.aborted) {
+          $("#market-mode").textContent = "GETRENNT";
+          $("#market-dot").classList.remove("connected");
+          $("#connection-dot").classList.remove("connected");
+          await new Promise((resolve) => setTimeout(resolve, delay));
+          delay = Math.min(delay * 1.7, 15000);
+        }
+      } catch (err) {
+        if (controller.signal.aborted) break;
+        $("#market-mode").textContent = "GETRENNT";
+        $("#market-dot").classList.remove("connected");
+        $("#connection-dot").classList.remove("connected");
+        $("#connection-label").textContent =
+          `ANGEMELDET · ${state.session.user.login} · GETRENNT`;
+        await new Promise((resolve) => setTimeout(resolve, delay));
+        delay = Math.min(delay * 1.7, 15000);
+      }
+    }
+  })();
+}
+async function loadStatic() {
+  try {
+    const [b, s] = await Promise.all([
+      fetch("./briefings.json"),
+      fetch("./supply-chain.json"),
+    ]);
+    if (b.ok) state.briefs = await b.json();
+    if (s.ok) state.supply = await s.json();
+  } catch {}
+  renderNews();
+}
+async function init() {
+  if (location.hash.includes("token=")) {
+    const token = location.hash.match(/token=([^&]+)/)?.[1];
+    if (token) localStorage.setItem("markt-token", decodeURIComponent(token));
+    history.replaceState(null, "", location.pathname + location.search);
+  }
+  initChart();
+  await loadStatic();
+  try {
+    const res = await fetch(`${API}/api/session`, { headers: authHeaders() });
+    if (res.ok) state.session = await res.json();
+  } catch {}
+  if (state.session?.user?.id) {
+    const user = state.session.user;
+    state.symbols = [];
+    $("#profile").textContent = (user.name || user.login || "U")
+      .slice(0, 1)
+      .toUpperCase();
+    $("#profile").title = user.name || user.login || "Angemeldet";
+    $("#profile").setAttribute("aria-label", `Angemeldet als ${user.login}`);
+    $("#connection-label").textContent = `ANGEMELDET · ${user.login}`;
+    try {
+      const res = await fetch(`${API}/api/watchlist`, {
+        headers: authHeaders(),
+      });
+      if (res.ok) {
+        const payload = await res.json(),
+          symbols = Array.isArray(payload) ? payload : payload.symbols;
+        if (Array.isArray(symbols)) {
+          state.symbols = symbols;
+          symbols.forEach((s) => {
+            names[s] ||= s;
+          });
+          if (symbols.length && !symbols.includes(state.selected))
+            state.selected = symbols[0];
+        }
+      }
+    } catch {}
+  }
+  if (authHeaders().Authorization && !state.session?.user?.id)
+    $("#connection-label").textContent = "ANMELDUNG ODER SITZUNG ABGELAUFEN";
+  $("#ticker-title").textContent = names[state.selected] || state.selected;
+  $("#venue").textContent = venueLabel(state.selected);
+  $("#ticker-icon").textContent =
+    state.selected.replace(/[^A-Z]/g, "").slice(0, 1) || "$";
+  $("#ticker-sub").textContent =
+    `${state.selected} · ${(names[state.selected] || state.selected).toUpperCase()}`;
+  $("#chat-context").textContent =
+    `${state.selected} · ${state.interval.toUpperCase()}`;
+  drawWatchlist();
+  drawMovers();
+  renderNews();
+  loadBars();
+  if (state.session?.user?.id) connectStream();
+}
+
+document.addEventListener("click", (e) => {
+  const interval = e.target.closest("[data-interval]");
+  if (interval) {
+    if (
+      state.selected === "NDX" &&
+      !["1d", "1w"].includes(interval.dataset.interval)
+    ) {
+      toast("NDX ist nur täglich oder wöchentlich verfügbar.");
+      return;
+    }
+    state.interval = interval.dataset.interval;
+    document
+      .querySelectorAll("[data-interval]")
+      .forEach((x) => x.classList.toggle("selected", x === interval));
+    $("#chat-context").textContent =
+      `${state.selected} · ${state.interval.toUpperCase()}`;
+    loadBars();
+    connectStream();
+    return;
+  }
+  const symbol = e.target.closest("[data-symbol]");
+  if (symbol) {
+    selectSymbol(symbol.dataset.symbol);
+    return;
+  }
+  const view = e.target.closest("[data-view]");
+  if (view) {
+    renderView(view.dataset.view);
+    return;
+  }
+  const prompt = e.target.closest("[data-prompt]");
+  if (prompt) {
+    openChat();
+    $("#chat-input").value = prompt.dataset.prompt;
+    setTimeout(() => sendChat(prompt.dataset.prompt), 180);
+    return;
+  }
+  const cmd = e.target.closest("[data-command]");
+  if (cmd) {
+    $("#command-input").value = cmd.dataset.command;
+    runCommand(cmd.dataset.command);
+    return;
+  }
+  const ind = e.target.closest("[data-indicator]");
+  if (ind) {
+    ind.classList.toggle("active");
+    ind.querySelector("b").textContent = ind.classList.contains("active")
+      ? "×"
+      : "+";
+    applyIndicators();
+    toast(
+      ind.classList.contains("active")
+        ? `${ind.dataset.indicator} aktiviert`
+        : `${ind.dataset.indicator} entfernt`,
+    );
+    return;
+  }
+  const action = e.target.closest("[data-action]")?.dataset.action;
+  if (action === "login") {
+    if (state.session?.user?.id)
+      toast(`Angemeldet als ${state.session.user.login}`);
+    else if (API) location.href = `${API}/api/login`;
+    else toast("API-Adresse fehlt. VITE_API_URL konfigurieren.");
+  }
+  if (action === "search") {
+    $("#command-dialog").showModal();
+    setTimeout(() => $("#command-input").focus(), 50);
+  }
+  if (action === "add") {
+    $("#add-dialog").showModal();
+    setTimeout(() => $("#add-input").focus(), 50);
+  }
+  if (action === "edit-watch") {
+    toast("Symbol auswählen und mit × aus der Liste entfernen.");
+    document.querySelectorAll(".watch-row").forEach((row) => {
+      if (!row.querySelector(".remove-symbol"))
+        row.insertAdjacentHTML(
+          "beforeend",
+          `<span class="remove-symbol" data-remove="${esc(row.dataset.symbol)}">×</span>`,
+        );
+    });
+  }
+  if (action === "star") {
+    if (!state.symbols.includes(state.selected))
+      state.symbols.unshift(state.selected);
+    else toast(`${state.selected} ist bereits in der Watchlist`);
+    drawWatchlist();
+    persistWatchlist();
+    connectStream();
+  }
+  if (action === "indicator") {
+    const candidates = ["SMA 50", "SMA 200", "ATR 14", "VWAP", "QQQ REL"];
+    const next = candidates.find((n) => !activeIndicator(n));
+    if (next) {
+      const chip = $(`[data-indicator="${next}"]`);
+      chip?.classList.add("active");
+      if (chip) chip.querySelector("b").textContent = "×";
+      applyIndicators();
+      toast(`${next} aktiviert`);
+    } else toast("Alle verfügbaren Indikatoren sind eingeblendet");
+  }
+  if (action === "fullscreen") $(".chart-panel").classList.toggle("expanded");
+  if (action === "close-chat") $("#chat-dialog").close();
+});
+function runCommand(v) {
+  $("#command-dialog").close();
+  const val = v.trim();
+  if (/^(RESEARCH|NEWS)$/i.test(val)) return renderView("research");
+  if (/^SPLC$/i.test(val)) return renderView("splc");
+  selectSymbol(val);
+}
+document.addEventListener("click", (e) => {
+  const rm = e.target.closest("[data-remove]");
+  if (!rm) return;
+  const symbol = rm.dataset.remove;
+  state.symbols = state.symbols.filter((x) => x !== symbol);
+  drawWatchlist($("#watch-filter").value);
+  persistWatchlist();
+  connectStream();
+  toast(`${symbol} entfernt`);
+});
+$("#watch-filter").addEventListener("input", (e) =>
+  drawWatchlist(e.target.value),
+);
+$("#command-input").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") runCommand(e.target.value);
+});
+$("#confirm-add").addEventListener("click", (e) => {
+  e.preventDefault();
+  const s = $("#add-input").value.trim().toUpperCase();
+  if (!s) return;
+  if (!/^(?:[A-Z][A-Z0-9.-]{0,9}|(?:BTC|ETH)\/USD|NDX)$/.test(s)) {
+    toast("Bitte ein gültiges Börsensymbol eingeben.");
+    return;
+  }
+  if (!state.symbols.includes(s)) state.symbols.unshift(s);
+  if (demoAllowed() && !(s in seed)) seed[s] = 100 + Math.random() * 90;
+  names[s] ||= s;
+  $("#add-dialog").close();
+  $("#add-input").value = "";
+  drawWatchlist();
+  selectSymbol(s);
+  persistWatchlist();
+  connectStream();
+  toast(`${s} zur Watchlist hinzugefügt`);
+});
+$("#chat-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  sendChat($("#chat-input").value);
+});
+$("#command-dialog").addEventListener("click", (e) => {
+  if (e.target === e.currentTarget) e.currentTarget.close();
+});
+$("#add-dialog").addEventListener("click", (e) => {
+  if (e.target === e.currentTarget) e.currentTarget.close();
+});
+document.addEventListener("keydown", (e) => {
+  if (
+    e.key === "/" &&
+    !["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)
+  ) {
+    e.preventDefault();
+    $("#command-dialog").showModal();
+    $("#command-input").focus();
+  }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+    e.preventDefault();
+    $("#watch-filter").focus();
+  }
+  if (e.key === "Escape") {
+    $("#command-dialog").close();
+    $("#add-dialog").close();
+  }
+});
+setInterval(() => {
+  const d = new Date();
+  $("#clock").textContent =
+    new Intl.DateTimeFormat("de-DE", {
+      timeZone: "America/New_York",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false,
+    }).format(d) + " ET";
+}, 1000);
+init();

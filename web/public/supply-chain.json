@@ -1,0 +1,34 @@
+[
+  {
+    "supplier": "Skyworks Solutions Incorporated",
+    "customer": "Apple Inc.",
+    "role": "Apple supplier; Apple end-customer revenue concentration",
+    "period": "Fiscal year 2026 (ended 2026-10-02)",
+    "metric": "Apple, through sales via multiple distributors and contract manufacturers, accounted for 61% of Skyworks net revenue.",
+    "source": { "title": "Skyworks Solutions, Inc. FY2026 Form 10-K, Note 14", "url": "https://www.sec.gov/Archives/edgar/data/4127/000000412726000055/swks-20261002.htm" }
+  },
+  {
+    "supplier": "Hon Hai Precision Industry Company Limited (Foxconn)",
+    "customer": "Apple Inc.",
+    "role": "Listed Apple supplier; specific product or service role is not identified in the list",
+    "period": "Apple Supplier List, fiscal year 2023",
+    "metric": "Named in Apple's supplier list, which represents 98% of direct spend for materials, manufacturing, and assembly worldwide for fiscal 2023.",
+    "source": { "title": "Apple Supplier List (fiscal year 2023)", "url": "https://www.supplychainreports.apple/files/doc_downloads/2024/04/Apple-Supplier-List.pdf" }
+  },
+  {
+    "supplier": "Taiwan Semiconductor Manufacturing Company Limited",
+    "customer": "Apple Inc.",
+    "role": "Listed Apple supplier; specific product or service role is not identified in the list",
+    "period": "Apple Supplier List, fiscal year 2023",
+    "metric": "Named in Apple's supplier list, which represents 98% of direct spend for materials, manufacturing, and assembly worldwide for fiscal 2023.",
+    "source": { "title": "Apple Supplier List (fiscal year 2023)", "url": "https://www.supplychainreports.apple/files/doc_downloads/2024/04/Apple-Supplier-List.pdf" }
+  },
+  {
+    "supplier": "Sony Corporation",
+    "customer": "Apple Inc.",
+    "role": "Listed Apple supplier; specific product or service role is not identified in the list",
+    "period": "Apple Supplier List, fiscal year 2023",
+    "metric": "Named in Apple's supplier list, which represents 98% of direct spend for materials, manufacturing, and assembly worldwide for fiscal 2023.",
+    "source": { "title": "Apple Supplier List (fiscal year 2023)", "url": "https://www.supplychainreports.apple/files/doc_downloads/2024/04/Apple-Supplier-List.pdf" }
+  }
+]
