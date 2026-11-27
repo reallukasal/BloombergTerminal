@@ -1430,7 +1430,11 @@ dialog::backdrop {
     padding-right: 9px;
   }
   .quote-meta {
-    display: none;
+    display: block;
+    flex-basis: 100%;
+    order: 3;
+    font-size: 7px;
+    letter-spacing: 0.02em;
   }
   .range-tabs button {
     padding: 6px 4px;
@@ -1559,6 +1563,18 @@ dialog::backdrop {
 .market-state #market-mode {
   color: var(--amber);
   font: 500 9px var(--mono);
+}
+.market-state #market-mode.live {
+  color: var(--green);
+}
+.market-state #market-mode.delayed {
+  color: var(--red);
+}
+.quote-meta {
+  max-width: 100%;
+  white-space: normal;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 .splc-workspace {
   grid-column: 1/-1;

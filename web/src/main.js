@@ -76,8 +76,11 @@ const state = {
   view: "chart",
   prices: {},
   changes: {},
+  quoteEvents: {},
   bars: [],
+  lastBarSource: "",
   stream: null,
+  streamConnected: false,
   session: null,
   commandOpen: false,
   chatMessages: [],
@@ -107,7 +110,7 @@ document.querySelector("#app").innerHTML = `
   <nav class="main-nav"><div class="nav-links"><button class="nav-item active" data-view="chart">MÄRKTE</button><button class="nav-item" data-view="splc">SPLC</button><button class="nav-item" data-view="research">RESEARCH</button><button class="nav-item" data-view="copilot">COPILOT <span class="new-mark">AI</span></button></div><div class="nav-right"><span>US-MÄRKTE</span><span class="session-pill"><i></i> NYSE · NASDAQ</span></div></nav>
   <main class="workspace">
     <aside class="watch-panel panel"><div class="panel-heading"><div><span class="eyebrow">MARKTÜBERSICHT</span><h2>Watchlist <span id="watch-count">11</span></h2></div><button class="subtle-icon" title="Symbol hinzufügen" aria-label="Symbol hinzufügen" data-action="add">+</button></div><label class="watch-search"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input id="watch-filter" placeholder="Symbol suchen…" aria-label="Watchlist filtern"><kbd>⌘ K</kbd></label><div class="watch-columns"><span>SYMBOL</span><span>LETZTER KURS</span><span>ÄND. %</span></div><div id="watch-list" class="watch-list"></div><div class="watch-footer"><span><i class="live-dot"></i> KURSE · API / DEMO</span><button data-action="edit-watch">BEARBEITEN</button></div></aside>
-    <section class="center-column"><section class="instrument panel"><div class="instrument-top"><div><div class="instrument-name"><span class="instrument-icon" id="ticker-icon">N</span><span id="ticker-title">NVIDIA Corporation</span><span class="venue" id="venue">NASDAQ</span></div><div class="ticker-label" id="ticker-sub">NVDA · NVIDIA CORP.</div></div><button class="star-btn" title="Zur Watchlist hinzufügen" aria-label="Zur Watchlist hinzufügen" data-action="star">☆</button></div><div class="quote-row"><div class="quote-price" id="quote-price">—</div><div class="quote-change" id="quote-change">—</div><span class="quote-meta">LETZTER INTERVALLBALKEN</span><div class="quote-extra"><span>VOLUMEN <b id="quote-volume">—</b></span><span>MARKTKAP. <b id="quote-cap">—</b></span></div></div></section>
+    <section class="center-column"><section class="instrument panel"><div class="instrument-top"><div><div class="instrument-name"><span class="instrument-icon" id="ticker-icon">N</span><span id="ticker-title">NVIDIA Corporation</span><span class="venue" id="venue">NASDAQ</span></div><div class="ticker-label" id="ticker-sub">NVDA · NVIDIA CORP.</div></div><button class="star-btn" title="Zur Watchlist hinzufügen" aria-label="Zur Watchlist hinzufügen" data-action="star">☆</button></div><div class="quote-row"><div class="quote-price" id="quote-price">—</div><div class="quote-change" id="quote-change">—</div><time class="quote-meta" id="quote-meta">KURSZEIT —</time><div class="quote-extra"><span>VOLUMEN <b id="quote-volume">—</b></span><span>MARKTKAP. <b id="quote-cap">—</b></span></div></div></section>
     <section class="chart-panel panel"><div class="chart-toolbar"><div class="range-tabs" role="group" aria-label="Chart-Zeitraum">${["1m", "5m", "15m", "1h", "1d", "1w"].map((x, i) => `<button data-interval="${x}" class="${x === "1d" ? "selected" : ""}">${x.toUpperCase()}</button>`).join("")}</div><div class="chart-tools"><button class="tool-btn selected" data-charttype="candle" title="Kerzenchart">▥ <span>KERZEN</span></button><span class="tool-sep"></span><button class="tool-btn" data-action="indicator">＋ <span>INDIKATOREN</span></button><button class="tool-btn" data-action="fullscreen" title="Chart vergrößern">⛶</button></div></div><div class="chart-legend"><span><i class="legend-square up"></i> OPEN <b id="ohlc-o">—</b></span><span><i class="legend-square down"></i> HIGH <b id="ohlc-h">—</b></span><span>LOW <b id="ohlc-l">—</b></span><span>CLOSE <b id="ohlc-c">—</b></span><span class="legend-volume">VOLUME <b id="ohlc-v">—</b></span></div><div class="chart-wrap"><div id="price-chart"></div><div id="chart-empty" class="chart-empty" hidden><span>◌</span><b>Keine Kursdaten verfügbar</b><small>Die Verbindung wird erneut versucht.</small></div></div><div class="chart-foot"><span>Quelle: <b id="chart-source">MARKT-DATEN</b></span><span>Währung: USD</span></div></section>
     <section class="lower-grid"><article class="panel mini-panel"><div class="mini-heading"><div><span class="eyebrow">TECHNISCHE ANALYSE</span><h3>Indikatoren</h3></div></div><div class="indicator-list" id="indicator-list"><button class="indicator-chip active" data-indicator="SMA 20">SMA <span>20</span><b>×</b></button><button class="indicator-chip" data-indicator="SMA 50">SMA <span>50</span><b>+</b></button><button class="indicator-chip" data-indicator="SMA 200">SMA <span>200</span><b>+</b></button><button class="indicator-chip active" data-indicator="RSI 14">RSI <span>14</span><b>×</b></button><button class="indicator-chip" data-indicator="ATR 14">ATR <span>14</span><b>+</b></button><button class="indicator-chip" data-indicator="VWAP">VWAP <b>+</b></button><button class="indicator-chip" data-indicator="QQQ REL">QQQ REL <b>+</b></button></div><div class="indicator-note" id="indicator-values">RSI 14: — · VWAP-Anker: sichtbares Zeitfenster</div></article><article class="panel mini-panel market-snapshot"><div class="mini-heading"><div><span class="eyebrow">MARKTDATEN</span><h3>Letzter Kursbalken</h3></div><span class="as-of" id="as-of-label">—</span></div><div class="stats-grid"><div><span>HOCH</span><b id="stat-high">—</b></div><div><span>TIEF</span><b id="stat-low">—</b></div><div><span>ERÖFFNUNG</span><b id="stat-open">—</b></div><div><span>VORHERIGER SCHLUSS</span><b id="stat-prev">—</b></div></div></article></section></section>
     <aside class="right-column" id="right-column"><section class="panel movers"><div class="side-heading"><div><span class="eyebrow">MARKT PULS</span><h3>Watchlist-Momentum</h3></div><button class="text-btn" data-view="research">RESEARCH →</button></div><div class="mover-tabs"><button class="selected">BEOBACHTET</button></div><div class="mover-list" id="movers"></div><div class="side-foot">WATCHLIST · KEIN MARKT-SCANNER</div></section><section class="panel news-panel"><div class="side-heading"><div><span class="eyebrow">ÜBERBLICK</span><h3>Markt-Updates</h3></div><button class="text-btn" data-view="research">ALLE →</button></div><div class="news-list" id="news-list"></div></section><section class="panel copilot-card"><div class="copilot-head"><span class="ai-spark">✳</span><div><b>MARKT COPILOT</b><span>KI-gestützte Marktanalyse</span></div><span class="beta">BETA</span></div><div class="prompt-pills"><button data-prompt="Fasse die heutige Marktbewegung zusammen.">Tagesausblick</button><button data-prompt="Was bewegt ${state.selected} heute?">${state.selected} analysieren</button></div><button class="ask-btn" data-view="copilot">FRAGE STELLEN <span>→</span></button></section></aside>
@@ -281,7 +284,8 @@ function normalizeBars(bars = []) {
 }
 async function loadBars() {
   const symbol = state.selected,
-    interval = state.interval;
+    interval = state.interval,
+    requestedAt = Date.now();
   $("#chart-empty").hidden = true;
   try {
     const res = await fetch(
@@ -292,31 +296,29 @@ async function loadBars() {
     const data = await res.json();
     if (symbol !== state.selected || interval !== state.interval) return;
     state.bars = normalizeBars(data.bars || []);
-    $("#chart-source").textContent = data.source || "API";
+    state.lastBarSource = data.source || "API";
+    $("#chart-source").textContent = state.lastBarSource;
     state.dataMode = "api";
-    $("#market-mode").textContent = "API";
-    $("#market-dot").classList.add("connected");
-    $("#connection-dot").classList.add("connected");
+    setMarketMode("API");
     $("#connection-label").textContent = state.session?.user?.login
       ? `ANGEMELDET · ${state.session.user.login}`
       : "API-DATEN";
   } catch {
     if (!demoAllowed()) {
       state.bars = [];
+      state.dataMode = "disconnected";
+      state.lastBarSource = "";
       $("#chart-source").textContent = "KEINE VERBINDUNG";
       $("#chart-empty").hidden = false;
       $("#chart-empty b").textContent = "Keine Kursdaten verfügbar";
       $("#chart-empty small").textContent = "Anmeldung oder Verbindung prüfen.";
-      $("#market-mode").textContent = "GETRENNT";
-      $("#market-dot").classList.remove("connected");
-      $("#connection-dot").classList.remove("connected");
+      setMarketMode("GETRENNT");
     } else {
       state.bars = mockBars(symbol, interval);
+      state.lastBarSource = "DEMO-DATEN";
       $("#chart-source").textContent = "DEMO-DATEN";
       state.dataMode = "demo";
-      $("#market-mode").textContent = "DEMO";
-      $("#market-dot").classList.remove("connected");
-      $("#connection-dot").classList.remove("connected");
+      setMarketMode("DEMO");
     }
   }
   candles.setData(state.bars);
@@ -333,10 +335,12 @@ async function loadBars() {
   const last = state.bars.at(-1),
     prev = state.bars.at(-2);
   if (last) {
-    updateQuote(
-      last.close,
-      prev?.close ? (last.close / prev.close - 1) * 100 : undefined,
-    );
+    if (!state.quoteEvents[symbol] || state.quoteEvents[symbol].receivedAt < requestedAt) {
+      updateQuote(
+        last.close,
+        prev?.close ? (last.close / prev.close - 1) * 100 : undefined,
+      );
+    }
     $("#stat-high").textContent = "$" + last.high.toFixed(2);
     $("#stat-low").textContent = "$" + last.low.toFixed(2);
     $("#stat-open").textContent = "$" + last.open.toFixed(2);
@@ -354,6 +358,7 @@ async function loadBars() {
         "—";
     $("#chart-empty").hidden = false;
   }
+  renderQuoteStatus();
 }
 function activeIndicator(name) {
   return Boolean(
@@ -500,6 +505,83 @@ function authHeaders() {
 }
 function demoAllowed() {
   return !localStorage.getItem("markt-token") && !state.session?.user?.id;
+}
+function setMarketMode(mode) {
+  const el = $("#market-mode");
+  el.textContent = mode;
+  el.classList.toggle("live", mode === "LIVE");
+  el.classList.toggle("delayed", mode === "VERZÖGERT" || mode === "VERALTET");
+  const connected = mode === "LIVE";
+  $("#market-dot").classList.toggle("connected", connected);
+  $("#connection-dot").classList.toggle("connected", connected);
+}
+function formatLocalTime(timestamp) {
+  const date = new Date(timestamp);
+  return new Intl.DateTimeFormat("de-DE", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    timeZoneName: "short",
+  }).format(date);
+}
+function relativeAge(seconds) {
+  if (seconds < 60) return `vor ${seconds} s`;
+  if (seconds < 3600) return `vor ${Math.floor(seconds / 60)} Min.`;
+  return `vor ${Math.floor(seconds / 3600)} Std.`;
+}
+function renderQuoteStatus() {
+  const quote = state.quoteEvents[state.selected];
+  const label = $("#quote-meta");
+  if (!quote) {
+    const last = state.bars.at(-1);
+    const timeMs = last
+      ? typeof last.time === "number" ? last.time * 1000 : Date.parse(last.time)
+      : NaN;
+    label.textContent = Number.isFinite(timeMs)
+      ? `${state.dataMode === "demo" ? "DEMO-BALKEN" : "BALKENZEIT"} ${formatLocalTime(timeMs)} · ${state.lastBarSource || "Kursdaten"}`
+      : state.session?.user?.id && state.selected.endsWith("/USD")
+        ? "LIVE-KURS WIRD ERWARTET"
+        : state.dataMode === "demo" ? "SIMULIERTE KURSDATEN · DEMO" : "KURSZEIT —";
+    if (state.session?.user?.id && state.selected.endsWith("/USD")) {
+      setMarketMode(state.dataMode === "disconnected" ? "GETRENNT" : "API");
+      $("#connection-label").textContent = state.streamConnected
+        ? `ANGEMELDET · ${state.session.user.login} · WARTE AUF SPOT-KURS`
+        : `ANGEMELDET · ${state.session.user.login} · GETRENNT`;
+    } else if (state.dataMode === "demo") setMarketMode("DEMO");
+    else if (state.dataMode === "api") setMarketMode("API");
+    else setMarketMode("GETRENNT");
+    return;
+  }
+  const age = Math.max(
+    quote.ageSeconds || 0,
+    Number.isFinite(quote.timeMs) ? Math.floor((Date.now() - quote.timeMs) / 1000) : 0,
+    Math.floor((Date.now() - quote.receivedAt) / 1000) + (quote.ageSeconds || 0),
+  );
+  const stamp = formatLocalTime(quote.timeMs || quote.observedAt);
+  const staleLimit = state.selected.endsWith("/USD") ? 20 : 35;
+  const stale = quote.stale || age > staleLimit;
+  label.textContent = `KURSZEIT ${stamp} · ${relativeAge(Math.max(0, age))} · ${quote.source || "API"}`;
+  label.dateTime = new Date(quote.timeMs || quote.observedAt).toISOString();
+  label.title = `Kurszeit ${stamp}; zuletzt vom Server beobachtet ${formatLocalTime(quote.observedAt)}.`;
+  const mode = stale ? "VERALTET" : state.streamConnected ? "LIVE" : "GETRENNT";
+  setMarketMode(mode);
+  if (state.session?.user?.login) {
+    $("#connection-label").textContent = `${state.session.user.login} · ${mode} · ${relativeAge(Math.max(0, age))}`;
+  }
+}
+function setQuoteEvent(item) {
+  const receivedAt = Date.now();
+  const timeMs = Date.parse(item.priceTime || item.time || item.observedAt || "");
+  const observedAt = item.observedAt || new Date(receivedAt).toISOString();
+  const observedAtMs = Date.parse(observedAt);
+  state.quoteEvents[item.symbol] = {
+    timeMs: Number.isFinite(timeMs) ? timeMs : observedAtMs,
+    observedAt: Number.isFinite(observedAtMs) ? observedAtMs : receivedAt,
+    receivedAt,
+    ageSeconds: Math.max(0, Number(item.ageSeconds) || 0),
+    stale: Boolean(item.stale),
+    source: item.priceSource || item.source || "API",
+  };
 }
 function updateQuote(price, change) {
   state.prices[state.selected] = Number(price);
@@ -697,6 +779,7 @@ function selectSymbol(symbol) {
   drawWatchlist($("#watch-filter").value);
   $("#chat-context").textContent =
     `${symbol} · ${state.interval.toUpperCase()}`;
+  renderQuoteStatus();
   loadBars();
   if (state.view === "splc") renderSPLC();
   connectStream();
@@ -783,6 +866,8 @@ async function sendChat(message) {
 function connectStream() {
   if (!API || !state.session?.user?.id) return;
   state.stream?.abort();
+  state.streamConnected = false;
+  renderQuoteStatus();
   const controller = new AbortController();
   state.stream = controller;
   const token = localStorage.getItem("markt-token");
@@ -805,8 +890,12 @@ function connectStream() {
         });
         if (!res.ok || !res.body) throw new Error(`stream ${res.status}`);
         delay = 1200;
-        $("#connection-label").textContent =
-          `ANGEMELDET · ${state.session.user.login}`;
+        state.streamConnected = true;
+        renderQuoteStatus();
+        if (!state.quoteEvents[state.selected]) {
+          $("#connection-label").textContent =
+            `ANGEMELDET · ${state.session.user.login}`;
+        }
         const reader = res.body.getReader(),
           decoder = new TextDecoder();
         let buffer = "";
@@ -821,27 +910,43 @@ function connectStream() {
             if (!line) continue;
             try {
               const item = JSON.parse(line.slice(5).trim());
-              if (!item.price || !item.symbol) continue;
-              state.prices[item.symbol] = item.price;
+              if (!item.symbol) continue;
+              const hasPrice = Number.isFinite(Number(item.price));
+              const isCrypto = item.symbol.endsWith("/USD");
+              const isQuote = item.type === "quote" ||
+                (hasPrice && !isCrypto) ||
+                (!item.type && hasPrice && !item.bar);
+              if (isQuote && hasPrice) {
+                state.prices[item.symbol] = Number(item.price);
+                setQuoteEvent(item);
+                if (item.symbol === state.selected) {
+                  const chartBar = item.bar && item.interval === state.interval
+                    ? normalizeBars([item.bar])[0]
+                    : undefined;
+                  const lastBar = state.bars.at(-1);
+                  const reference = chartBar && lastBar?.time === chartBar.time
+                    ? state.bars.at(-2)
+                    : lastBar;
+                  const change = reference?.close
+                    ? (Number(item.price) / reference.close - 1) * 100
+                    : undefined;
+                  updateQuote(Number(item.price), change);
+                  renderQuoteStatus();
+                }
+                drawWatchlist($("#watch-filter").value);
+                drawMovers();
+              }
+              const bar = item.bar ? normalizeBars([item.bar])[0] : undefined;
               if (
                 item.symbol === state.selected &&
-                item.bar &&
-                item.interval === state.interval
+                bar &&
+                item.interval === state.interval &&
+                (item.type === "bar" || isQuote || !item.type)
               ) {
-                const bar = normalizeBars([item.bar])[0];
-                if (!bar) continue;
                 const last = state.bars.at(-1);
-                const previous =
-                  last?.time === bar.time ? state.bars.at(-2) : last;
                 if (last?.time === bar.time)
                   state.bars[state.bars.length - 1] = bar;
                 else state.bars.push(bar);
-                if (previous)
-                  updateQuote(
-                    bar.close,
-                    (bar.close / previous.close - 1) * 100,
-                  );
-                else updateQuote(bar.close);
                 candles.update(bar);
                 volumeSeries.update({
                   time: bar.time,
@@ -854,27 +959,20 @@ function connectStream() {
                 drawWatchlist($("#watch-filter").value);
                 drawMovers();
                 applyIndicators();
-                $("#market-mode").textContent = "LIVE";
-                $("#market-dot").classList.add("connected");
-                $("#connection-dot").classList.add("connected");
-                $("#connection-label").textContent =
-                  "LIVE · " + (item.source || "MARKTDATEN");
-              } else drawWatchlist($("#watch-filter").value);
+              }
             } catch {}
           }
         }
         if (!controller.signal.aborted) {
-          $("#market-mode").textContent = "GETRENNT";
-          $("#market-dot").classList.remove("connected");
-          $("#connection-dot").classList.remove("connected");
+          state.streamConnected = false;
+          renderQuoteStatus();
           await new Promise((resolve) => setTimeout(resolve, delay));
           delay = Math.min(delay * 1.7, 15000);
         }
       } catch (err) {
         if (controller.signal.aborted) break;
-        $("#market-mode").textContent = "GETRENNT";
-        $("#market-dot").classList.remove("connected");
-        $("#connection-dot").classList.remove("connected");
+        state.streamConnected = false;
+        renderQuoteStatus();
         $("#connection-label").textContent =
           `ANGEMELDET · ${state.session.user.login} · GETRENNT`;
         await new Promise((resolve) => setTimeout(resolve, delay));
@@ -1134,5 +1232,6 @@ setInterval(() => {
       second: "2-digit",
       hour12: false,
     }).format(d) + " ET";
+  renderQuoteStatus();
 }, 1000);
 init();
