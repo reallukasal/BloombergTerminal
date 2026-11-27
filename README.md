@@ -25,33 +25,13 @@ Set `VITE_API_URL` in the local environment to point the SPA at the API service.
 
 The client has no API URL configured when that variable is absent. The API remains a separate service; GitHub Pages only hosts the static SPA and its static research data.
 
-## API service deployment
+## API service preparation
 
-The API is a separate Node container in `api/` (`api/Dockerfile`). Build it with `cd api && npm ci && npm run build`, then deploy the Dockerfile to an HTTPS-capable container host. Configure these runtime variables:
+The API is a separate Node 22 container in `api/` (`api/Dockerfile`). Azure preparation files are in `infra/` and `.azure/deployment-plan.md`. The planned target is Azure Container Apps Consumption in Sweden Central, scaling from zero to one replica, with private per-user data in Azure Table Storage through a system-assigned managed identity. Shared-key access is disabled. Firestore is retained only as a local-development fallback; production requires the Azure Table endpoint.
 
-| Variable | Requirement |
-| --- | --- |
-| `PORT` | Use the port assigned by the container host (defaults to `8080`). |
-| `FRONTEND_URL` | The full Pages app URL, including its repository path, for example `https://OWNER.github.io/BloombergTerminal`; the API derives the CORS origin from it. |
-| `API_PUBLIC_URL` | The API's public HTTPS origin. Register `${API_PUBLIC_URL}/api/auth/callback` as the GitHub OAuth callback. |
-| `SESSION_SECRET` | Random secret of at least 32 characters. |
-| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | GitHub OAuth App credentials; callback requests `read:user`. |
-| `GITHUB_OWNER_ALLOWLIST` | Comma-separated GitHub login(s) allowed to sign in. |
-| `FIRESTORE_PROJECT_ID` | Google Cloud project ID for user watchlists and stored GitHub credentials. Give the API runtime identity only the Firestore access it needs; do not set the emulator host in production. |
+`.github/workflows/publish-api-image.yml` publishes the API image to GHCR on pushes to `main`; it does not deploy Azure resources. The initial package is published and public. To activate the API after deployment, register the Bicep output callback URL in the GitHub OAuth App and set the Pages Actions variable `API_URL` to the API URL output. Azure secrets are secure Bicep parameters; details and runtime configuration are in [api/README.md](api/README.md).
 
-Set optional market and research variables only when those services are configured:
-
-| Variable | Use |
-| --- | --- |
-| `ALPACA_API_KEY`, `ALPACA_API_SECRET` | Alpaca IEX stock bars and quotes. |
-| `FRED_API_KEY` | FRED NASDAQ100 observations. |
-| `SPLC_PUBLIC_CONTEXT` | Optional, operator-supplied public research context for Copilot; keep empty until the excerpts and attribution are reviewed. |
-| `LOCAL_METRICS_ENABLED` | Defaults to `false`; set to `true` only when the API may send retrieved market metrics as Copilot context. |
-| `FIRESTORE_EMULATOR_HOST` | Local emulator only; never set for the production service. |
-
-Store secrets in the hosting platform's secret manager, and restrict the API's CORS origin to the Pages origin using `FRONTEND_URL`. Crypto bars use Kraken's public API and need no key.
-
-After deploying, set the Pages repository variable `API_URL` to the API's public HTTPS origin. Local OAuth, real market data, and Firestore operations have not been verified by the static Pages build.
+No Azure infrastructure, container image, or application deployment has been published by local preparation and validation commands.
 
 ## Publishing briefings
 
