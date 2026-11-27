@@ -9,15 +9,23 @@ import { streamResearchAnswer } from "./copilot.js";
 const app = express();
 const frontendUrl = (process.env.FRONTEND_URL ?? "http://localhost:5173").replace(/\/+$/, "");
 app.disable("x-powered-by");
+app.set("trust proxy", 1);
 const frontendOrigin = new URL(frontendUrl).origin;
-const callbackUrl = () => `${(process.env.API_PUBLIC_URL ?? "").replace(/\/$/, "")}/api/auth/callback`;
+const apiBaseUrl = () => {
+  const configured = process.env.API_PUBLIC_URL?.trim().replace(/\/+$/, "");
+  if (configured) return configured;
+  const appName = process.env.CONTAINER_APP_NAME;
+  const dnsSuffix = process.env.CONTAINER_APP_ENV_DNS_SUFFIX;
+  return appName && dnsSuffix ? `https://${appName}.${dnsSuffix}` : "";
+};
+const callbackUrl = () => `${apiBaseUrl()}/api/auth/callback`;
 app.use(cors({ origin: frontendOrigin, methods: ["GET", "PUT", "POST"], allowedHeaders: ["Authorization", "Content-Type"], maxAge: 600 }));
 app.use(express.json({ limit: "16kb" }));
 
 app.get("/healthz", (_req, res) => res.json({ ok: true }));
 app.get("/api/login", (_req, res) => {
   const clientId = process.env.GITHUB_CLIENT_ID;
-  if (!clientId || !process.env.API_PUBLIC_URL) return res.status(503).send("GitHub OAuth is not configured");
+  if (!clientId || !apiBaseUrl()) return res.status(503).send("GitHub OAuth is not configured");
   const state = crypto.randomBytes(24).toString("base64url");
   oauthStateCookie(res, state);
   const url = new URL("https://github.com/login/oauth/authorize");
