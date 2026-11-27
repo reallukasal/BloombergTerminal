@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { issueSession, isAllowlisted, readSession } from "./auth.js";
-import { getBars, getLatestBars, isSupportedSymbol, normalizeInterval } from "./market.js";
+import { getBars, getLatestBars, isSupportedSymbol, latestPrice, normalizeInterval } from "./market.js";
 import { getPublicResearchContext, selectSymbolResearch } from "./publicResearch.js";
 
 test("signed sessions verify and reject modified credentials", () => {
@@ -64,6 +64,38 @@ test("historical Alpaca bars request newest-first and return chart bars oldest-f
     assert.equal(new URL(requestUrl).searchParams.get("sort"), "desc");
     assert.equal(result.bars[0].close, 1);
     assert.equal(result.bars.at(-1)?.close, 2);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("Kraken crypto quote uses the latest trade timestamp and bypasses caches", async () => {
+  const originalFetch = globalThis.fetch;
+  const tradeTime = Math.floor(Date.now() / 1000) - 2;
+  let request: { url: string; init?: RequestInit } | undefined;
+  globalThis.fetch = async (input, init) => {
+    request = { url: typeof input === "string" || input instanceof URL ? String(input) : input.url, init };
+    return new Response(JSON.stringify({ error: [], result: { XBTUSD: [["93421.5", "0.002", String(tradeTime), "b", "l", ""]], last: "123" } }), { status: 200 });
+  };
+  try {
+    const quote = await latestPrice("BTC/USD");
+    assert.equal(quote.price, 93421.5);
+    assert.equal(quote.time, new Date(tradeTime * 1000).toISOString());
+    assert.equal(quote.source, "Kraken Spot Trades");
+    assert.equal(quote.stale, false);
+    assert.match(request!.url, /\/Trades\?pair=XBTUSD&count=1$/);
+    assert.equal(request!.init?.cache, "no-store");
+    assert.equal(new Headers(request!.init?.headers).get("cache-control"), "no-cache");
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("Kraken quote reports stale upstream trade time rather than inventing a current quote time", async () => {
+  const originalFetch = globalThis.fetch;
+  const tradeTime = Math.floor(Date.now() / 1000) - 120;
+  globalThis.fetch = async () => new Response(JSON.stringify({ error: [], result: { XBTUSD: [["93421.5", "0.002", String(tradeTime), "b", "l", ""]], last: "123" } }), { status: 200 });
+  try {
+    const quote = await latestPrice("BTC/USD");
+    assert.equal(quote.time, new Date(tradeTime * 1000).toISOString());
+    assert.ok(quote.ageSeconds! >= 120);
+    assert.equal(quote.stale, true);
   } finally { globalThis.fetch = originalFetch; }
 });
 

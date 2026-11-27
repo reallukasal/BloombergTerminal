@@ -3,7 +3,7 @@ import express from "express";
 import cors from "cors";
 import { requireSession, issueSession, cookieValue, oauthStateCookie, isAllowlisted } from "./auth.js";
 import { getWatchlist, normalizeSymbols, putWatchlist, saveGithubCredential } from "./watchlist.js";
-import { getBars, getLatestBars, isSupportedSymbol, normalizeInterval } from "./market.js";
+import { getBars, getLatestBars, isSupportedSymbol, latestPrice, normalizeInterval } from "./market.js";
 import { streamResearchAnswer } from "./copilot.js";
 
 const app = express();
@@ -85,25 +85,46 @@ app.get("/api/stream", requireSession, async (req, res) => {
   res.status(200).set({ "Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive", "X-Accel-Buffering": "no" });
   res.flushHeaders();
   res.write(": connected\n\n");
-  let busy = false;
-  const poll = async () => {
-    if (busy || res.destroyed) return;
-    busy = true;
+  const cryptoSymbols = symbols.filter(symbol => symbol.endsWith("/USD"));
+  const otherSymbols = symbols.filter(symbol => !symbol.endsWith("/USD"));
+  let quoteBusy = false, otherBusy = false;
+  const send = (payload: Record<string, unknown>) => { if (!res.destroyed) res.write(`data: ${JSON.stringify(payload)}\n\n`); };
+  const pollCrypto = async () => {
+    if (quoteBusy || res.destroyed) return;
+    quoteBusy = true;
     try {
-      const latest = await getLatestBars(symbols, interval);
-      await Promise.all(symbols.map(async symbol => {
-        const entry = latest[symbol];
-        if (entry) res.write(`data: ${JSON.stringify({ symbol, price: entry.bar.close, time: entry.bar.time, bar: entry.bar, interval, source: entry.source })}\n\n`);
-        else res.write(`data: ${JSON.stringify({ symbol, error: "quote_unavailable", time: new Date().toISOString() })}\n\n`);
+      await Promise.all(cryptoSymbols.map(async symbol => {
+        const quotePromise = latestPrice(symbol).then(quote => send({ symbol, type: "quote", price: quote.price, time: quote.time, priceTime: quote.time, observedAt: quote.observedAt, ageSeconds: quote.ageSeconds, stale: quote.stale, source: quote.source, priceSource: quote.source })).catch(() => send({ symbol, type: "quote", error: "quote_unavailable", observedAt: new Date().toISOString() }));
+        const barPromise = getBars(symbol, interval).then(result => {
+          const bar = result.bars.at(-1);
+          if (!bar) throw new Error("No recent bar");
+          const observedAt = new Date();
+          const barAgeSeconds = Math.max(0, Math.floor((observedAt.getTime() - Date.parse(bar.time)) / 1000));
+          const intervalSeconds: Record<string, number> = { "1m": 60, "5m": 300, "15m": 900, "1h": 3600, "1d": 86400, "1w": 604800 };
+          return send({ symbol, type: "bar", bar, barTime: bar.time, barAgeSeconds, barStale: barAgeSeconds > (intervalSeconds[interval] ?? 60) * 2 + 60, interval, barSource: result.source, source: result.source, observedAt: observedAt.toISOString() });
+        }).catch(() => send({ symbol, type: "bar", error: "bar_unavailable", interval, observedAt: new Date().toISOString() }));
+        await Promise.all([quotePromise, barPromise]);
       }));
-    } catch {
-      for (const symbol of symbols) res.write(`data: ${JSON.stringify({ symbol, error: "quote_unavailable", time: new Date().toISOString() })}\n\n`);
-    }
-    busy = false;
+    } finally { quoteBusy = false; }
   };
-  void poll();
-  const timer = setInterval(() => void poll(), 10000);
-  req.on("close", () => clearInterval(timer));
+  const pollOther = async () => {
+    if (otherBusy || res.destroyed || !otherSymbols.length) return;
+    otherBusy = true;
+    try {
+      const latest = await getLatestBars(otherSymbols, interval);
+      for (const symbol of otherSymbols) {
+        const entry = latest[symbol];
+        if (entry) send({ symbol, type: "bar", price: entry.bar.close, time: entry.bar.time, barTime: entry.bar.time, bar: entry.bar, interval, source: entry.source });
+        else send({ symbol, type: "quote", error: "quote_unavailable", observedAt: new Date().toISOString() });
+      }
+    } catch {
+      for (const symbol of otherSymbols) send({ symbol, type: "quote", error: "quote_unavailable", observedAt: new Date().toISOString() });
+    } finally { otherBusy = false; }
+  };
+  void pollCrypto(); void pollOther();
+  const cryptoTimer = cryptoSymbols.length ? setInterval(() => void pollCrypto(), 4000) : undefined;
+  const otherTimer = otherSymbols.length ? setInterval(() => void pollOther(), 10000) : undefined;
+  req.on("close", () => { if (cryptoTimer) clearInterval(cryptoTimer); if (otherTimer) clearInterval(otherTimer); });
 });
 
 app.post("/api/chat", requireSession, async (req, res) => {

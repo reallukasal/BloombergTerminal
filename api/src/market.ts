@@ -27,10 +27,18 @@ async function stockBars(symbol: string, interval: Interval): Promise<Bar[]> {
 
 async function cryptoBars(symbol: string, interval: Interval): Promise<Bar[]> {
   const pair = symbol === "BTC/USD" ? "XBTUSD" : "ETHUSD";
-  const data = await json(`https://api.kraken.com/0/public/OHLC?pair=${pair}&interval=${krakenInterval[interval]}`);
+  const data = await krakenJson("OHLC", pair, { interval: String(krakenInterval[interval]) });
   if (data.error?.length) throw new Error(`Kraken error: ${data.error.join(", ")}`);
   const candles = Object.values(data.result ?? {}).find(Array.isArray) as any[] | undefined;
   return (candles ?? []).map((b: any[]) => ({ time: new Date(Number(b[0]) * 1000).toISOString(), open: +b[1], high: +b[2], low: +b[3], close: +b[4], volume: +b[6] }));
+}
+
+async function krakenJson(endpoint: string, pair: string, params: Record<string, string> = {}) {
+  const query = new URLSearchParams({ pair, ...params });
+  return json(`https://api.kraken.com/0/public/${endpoint}?${query}`, {
+    cache: "no-store",
+    headers: { accept: "application/json", "cache-control": "no-cache", pragma: "no-cache" }
+  });
 }
 
 async function nasdaqBars(interval: Interval): Promise<Bar[]> {
@@ -75,13 +83,18 @@ export async function getLatestBars(symbols: string[], interval: Interval): Prom
   return result;
 }
 
-export async function latestPrice(symbol: string): Promise<{ price: number; time: string; bar?: Bar }> {
+export async function latestPrice(symbol: string): Promise<{ price: number; time: string; observedAt?: string; ageSeconds?: number; stale?: boolean; source?: string; bar?: Bar }> {
   if (symbol.endsWith("/USD")) {
     const pair = symbol === "BTC/USD" ? "XBTUSD" : "ETHUSD";
-    const data = await json(`https://api.kraken.com/0/public/Ticker?pair=${pair}`);
+    const data = await krakenJson("Trades", pair, { count: "1" });
     if (data.error?.length) throw new Error(`Kraken error: ${data.error.join(", ")}`);
-    const result = Object.values(data.result ?? {})[0] as any;
-    return { price: +result.c[0], time: new Date().toISOString() };
+    const trades = Object.values(data.result ?? {}).find(Array.isArray) as any[] | undefined;
+    const trade = trades?.at(-1);
+    if (!trade || !Number.isFinite(+trade[0]) || !Number.isFinite(+trade[2])) throw new Error("Kraken returned no valid recent trade");
+    const observedAt = new Date();
+    const time = new Date(+trade[2] * 1000).toISOString();
+    const ageSeconds = Math.max(0, Math.floor((observedAt.getTime() - +trade[2] * 1000) / 1000));
+    return { price: +trade[0], time, observedAt: observedAt.toISOString(), ageSeconds, stale: ageSeconds > 60, source: "Kraken Spot Trades" };
   }
   if (symbol === "NDX") {
     const result = await nasdaqBars("1d"); const bar = result.at(-1);
