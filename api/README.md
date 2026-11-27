@@ -4,7 +4,7 @@ Node 22 service for Azure Container Apps. It owns GitHub OAuth, short-lived API 
 
 ## Azure hosting
 
-`../infra/main.bicep` creates an Azure Container Apps Consumption environment with external HTTPS ingress, zero minimum replicas and one maximum replica, a Standard LRS StorageV2 account with one private Azure Table, and a system-assigned managed identity. The identity gets the Storage Table Data Contributor role scoped to this storage account. The API uses Entra credentials and shared-key access is disabled. Container Apps logs are disabled to avoid a paid Log Analytics workspace; the platform's real-time log stream remains available.
+`../infra/main.bicep` creates a standard Azure Container Apps workload-profiles environment with the Consumption profile, external HTTPS ingress, zero minimum replicas and one maximum replica. The default deployment creates a parallel standard app (`bloomberg-terminal-api-std`) and environment (`bloomberg-terminal-api-std-env`) because the existing app is in an Express environment, which does not support system-assigned managed identities. The template reuses the existing Table Storage account by default so user watchlists and OAuth credentials remain available. It assigns the new app's identity the Storage Table Data Contributor role scoped to that account. Shared-key access is disabled. No Log Analytics workspace is provisioned; platform real-time log streaming remains available.
 
 The image is published to `ghcr.io/reallukasal/bloombergterminal-api` by `.github/workflows/publish-api-image.yml`. The initial package is published and public. The workflow needs no Azure credentials and does not deploy the app. Keep future package versions public so Container Apps can pull them without registry credentials.
 
@@ -12,7 +12,7 @@ Set `githubClientId`, `githubClientSecret`, and `sessionSecret` as secure Bicep 
 
 In GitHub Pages repository Actions variables, set `API_URL` to the API URL output. The frontend's `FRONTEND_URL` parameter should be the Pages URL including `/BloombergTerminal/`; the API normalizes that to the origin for CORS and retains the path for OAuth redirects and public data feeds.
 
-The Bicep deployment plan is in `../.azure/deployment-plan.md`. Infrastructure preparation and `what-if` are not deployment; no Azure resources or GHCR packages are created by local checks.
+The Bicep deployment plan is in `../.azure/deployment-plan.md`. A future parallel deployment will create a different API URL. After validating the new app, update the GitHub OAuth callback URL and Pages Actions variable `API_URL` to the Bicep outputs before routing users to it. The old Express app and environment are left in place during this transition. Infrastructure preparation and `what-if` do not deploy Azure resources.
 
 ## Configuration
 

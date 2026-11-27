@@ -3,8 +3,14 @@ targetScope = 'resourceGroup'
 @description('Azure region. The subscription policy currently permits Sweden Central.')
 param location string = resourceGroup().location
 
-@description('Globally unique Container Apps environment name.')
-param appName string = 'bloomberg-terminal-api'
+@description('Name for the replacement app in the standard workload-profiles environment.')
+param appName string = 'bloomberg-terminal-api-std'
+
+@description('Name for the parallel standard workload-profiles environment.')
+param environmentName string = 'bloomberg-terminal-api-std-env'
+
+@description('Existing user-state storage account to preserve stored watchlists and OAuth credentials.')
+param storageAccountName string = 'btstatedsbmwhylmp2z4'
 
 @description('Public Pages URL, including repository path when using a project site.')
 param frontendUrl string = 'https://reallukasal.github.io/BloombergTerminal/'
@@ -33,8 +39,6 @@ param alpacaApiSecret string
 @secure()
 param fredApiKey string
 
-var suffix = uniqueString(subscription().id, resourceGroup().id, appName)
-var storageName = take('btstate${suffix}', 24)
 var tableRoleDefinitionId = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '0a9a7e1f-b9d0-4cc4-a60d-0319b160aaa3')
 var appSecrets = concat(
   empty(githubClientSecret) ? [] : [{ name: 'github-client-secret', value: githubClientSecret }],
@@ -62,7 +66,7 @@ var appEnvironment = concat(
 )
 
 resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
-  name: storageName
+  name: storageAccountName
   location: location
   kind: 'StorageV2'
   sku: { name: 'Standard_LRS' }
@@ -87,10 +91,14 @@ resource userState 'Microsoft.Storage/storageAccounts/tableServices/tables@2023-
   name: 'userstate'
 }
 
-resource containerAppsEnvironment 'Microsoft.App/managedEnvironments@2024-03-01' = {
-  name: '${appName}-env'
+resource containerAppsEnvironment 'Microsoft.App/managedEnvironments@2026-07-01' = {
+  name: environmentName
   location: location
   properties: {
+    environmentMode: 'WorkloadProfiles'
+    publicNetworkAccess: 'Enabled'
+    peerAuthentication: { mtls: { enabled: false } }
+    peerTrafficConfiguration: { encryption: { enabled: false } }
     workloadProfiles: [
       { name: 'Consumption', workloadProfileType: 'Consumption' }
     ]
