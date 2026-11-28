@@ -69,6 +69,25 @@ const seed = {
   SONY: 24,
   HNHPF: 16,
 };
+const indicators = [
+  { id: "SMA 20", group: "Im Chart", label: "Gleitender Durchschnitt · 20 Perioden", color: "#986218" },
+  { id: "SMA 50", group: "Im Chart", label: "Gleitender Durchschnitt · 50 Perioden", color: "#3769ae" },
+  { id: "SMA 200", group: "Im Chart", label: "Gleitender Durchschnitt · 200 Perioden", color: "#7b4ea5" },
+  { id: "VWAP", group: "Im Chart", label: "Volumengewichteter Preis ab dem ersten geladenen Balken", color: "#ac4b32" },
+  { id: "QQQ REL", group: "Im Chart", label: "Kurs und QQQ im Vergleich · Startwert 100", color: "#197c72" },
+  { id: "RSI 14", group: "Kennzahlen", label: "Momentum · 14 Perioden" },
+  { id: "ATR 14", group: "Kennzahlen", label: "Durchschnittliche Handelsspanne · 14 Perioden" },
+];
+const indicatorGroups = ["Im Chart", "Kennzahlen"];
+
+function loadIndicatorSelection() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("terminal-indicators"));
+    if (Array.isArray(saved)) return new Set(indicators.filter(({ id }) => saved.includes(id)).map(({ id }) => id));
+  } catch {}
+  return new Set(["SMA 20", "RSI 14"]);
+}
+
 const state = {
   symbols: [...initialSymbols],
   selected: "NVDA",
@@ -85,6 +104,8 @@ const state = {
   commandOpen: false,
   chatMessages: [],
   briefs: [],
+  indicators: loadIndicatorSelection(),
+  news: null,
   supply: [],
   watchEditing: false,
 };
@@ -104,7 +125,7 @@ const esc = (s = "") =>
 
 document.querySelector("#app").innerHTML = `
   <header class="topbar">
-    <a class="brand" href="#"><span class="brand-mark">M</span><span>Markt<span class="brand-sub">terminal</span></span></a>
+    <a class="brand" href="#" data-view="chart"><img src="${import.meta.env.BASE_URL}terminal.svg" class="brand-mark" width="36" height="36" alt=""><span>Terminal</span></a>
     <div class="market-state"><i class="live-dot" id="market-dot"></i><span>MARKTDATEN</span><b id="market-mode">DEMO</b><span class="top-divider"></span><span class="clock" id="clock">--:--:-- ET</span></div>
     <div class="top-actions"><button class="icon-btn" aria-label="Suche öffnen" title="Suche (/)" data-action="search"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg></button><button class="profile" id="profile" aria-label="Anmelden" title="Datenanbieter verbinden" data-action="login">↗</button></div>
   </header>
@@ -112,15 +133,21 @@ document.querySelector("#app").innerHTML = `
   <main class="workspace">
     <aside class="watch-panel panel"><div class="panel-heading"><div><span class="eyebrow">MARKTÜBERSICHT</span><h2>Watchlist <span id="watch-count">11</span></h2></div><button class="subtle-icon" title="Symbol hinzufügen" aria-label="Symbol hinzufügen" data-action="add">+</button></div><label class="watch-search"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input id="watch-filter" placeholder="Symbol suchen…" aria-label="Watchlist filtern"><kbd>⌘ K</kbd></label><div class="watch-columns"><span>SYMBOL</span><span>LETZTER KURS</span><span>ÄND. %</span></div><div id="watch-list" class="watch-list"></div><div class="watch-footer"><span><i class="live-dot"></i> KURSE · API / DEMO</span><button data-action="edit-watch">BEARBEITEN</button></div></aside>
     <section class="center-column"><section class="instrument panel"><div class="instrument-top"><div><div class="instrument-name"><span class="instrument-icon" id="ticker-icon">N</span><span id="ticker-title">NVIDIA Corporation</span><span class="venue" id="venue">NASDAQ</span></div><div class="ticker-label" id="ticker-sub">NVDA · NVIDIA CORP.</div></div><button class="star-btn" title="Zur Watchlist hinzufügen" aria-label="Zur Watchlist hinzufügen" data-action="star">☆</button></div><div class="quote-row"><div class="quote-price" id="quote-price">—</div><div class="quote-change" id="quote-change">—</div><time class="quote-meta" id="quote-meta">KURSZEIT —</time><div class="quote-extra"><span>VOLUMEN <b id="quote-volume">—</b></span><span>MARKTKAP. <b id="quote-cap">—</b></span></div></div></section>
-    <section class="chart-panel panel"><div class="chart-toolbar"><div class="range-tabs" role="group" aria-label="Chart-Zeitraum">${["1m", "5m", "15m", "1h", "1d", "1w"].map((x, i) => `<button data-interval="${x}" class="${x === "1d" ? "selected" : ""}">${x.toUpperCase()}</button>`).join("")}</div><div class="chart-tools"><button class="tool-btn selected" data-charttype="candle" title="Kerzenchart">▥ <span>KERZEN</span></button><span class="tool-sep"></span><button class="tool-btn" data-action="indicator">＋ <span>INDIKATOREN</span></button><button class="tool-btn" data-action="fullscreen" title="Chart vergrößern">⛶</button></div></div><div class="chart-legend"><span><i class="legend-square up"></i> OPEN <b id="ohlc-o">—</b></span><span><i class="legend-square down"></i> HIGH <b id="ohlc-h">—</b></span><span>LOW <b id="ohlc-l">—</b></span><span>CLOSE <b id="ohlc-c">—</b></span><span class="legend-volume">VOLUME <b id="ohlc-v">—</b></span></div><div class="chart-wrap"><div id="price-chart"></div><div id="chart-empty" class="chart-empty" hidden><span>◌</span><b>Keine Kursdaten verfügbar</b><small>Die Verbindung wird erneut versucht.</small></div></div><div class="chart-foot"><span>Quelle: <b id="chart-source">MARKT-DATEN</b></span><span>Währung: USD</span></div></section>
-    <section class="lower-grid"><article class="panel mini-panel"><div class="mini-heading"><div><span class="eyebrow">TECHNISCHE ANALYSE</span><h3>Indikatoren</h3></div></div><div class="indicator-list" id="indicator-list"><button class="indicator-chip active" data-indicator="SMA 20">SMA <span>20</span><b>×</b></button><button class="indicator-chip" data-indicator="SMA 50">SMA <span>50</span><b>+</b></button><button class="indicator-chip" data-indicator="SMA 200">SMA <span>200</span><b>+</b></button><button class="indicator-chip active" data-indicator="RSI 14">RSI <span>14</span><b>×</b></button><button class="indicator-chip" data-indicator="ATR 14">ATR <span>14</span><b>+</b></button><button class="indicator-chip" data-indicator="VWAP">VWAP <b>+</b></button><button class="indicator-chip" data-indicator="QQQ REL">QQQ REL <b>+</b></button></div><div class="indicator-note" id="indicator-values">RSI 14: — · VWAP-Anker: sichtbares Zeitfenster</div></article><article class="panel mini-panel market-snapshot"><div class="mini-heading"><div><span class="eyebrow">MARKTDATEN</span><h3>Letzter Kursbalken</h3></div><span class="as-of" id="as-of-label">—</span></div><div class="stats-grid"><div><span>HOCH</span><b id="stat-high">—</b></div><div><span>TIEF</span><b id="stat-low">—</b></div><div><span>ERÖFFNUNG</span><b id="stat-open">—</b></div><div><span>VORHERIGER SCHLUSS</span><b id="stat-prev">—</b></div></div></article></section></section>
-    <aside class="right-column" id="right-column"><section class="panel movers"><div class="side-heading"><div><span class="eyebrow">MARKT PULS</span><h3>Watchlist-Momentum</h3></div><button class="text-btn" data-view="research">RESEARCH →</button></div><div class="mover-list" id="movers"></div><div class="side-foot">WATCHLIST · KEIN MARKT-SCANNER</div></section><section class="panel news-panel"><div class="side-heading"><div><span class="eyebrow">ÜBERBLICK</span><h3>Markt-Updates</h3></div><button class="text-btn" data-view="research">ALLE →</button></div><div class="news-list" id="news-list"></div></section><section class="panel copilot-card"><div class="copilot-head"><span class="ai-spark">✳</span><div><b>Markt Copilot</b><span>KI-gestützte Marktanalyse</span></div><span class="beta">BETA</span></div><div class="prompt-pills"><button data-prompt="Fasse die heutige Marktbewegung zusammen.">Tagesausblick</button><button id="copilot-symbol-prompt" data-prompt="Was bewegt ${state.selected} heute?">${state.selected} analysieren</button></div><button class="ask-btn" data-view="copilot">Frage stellen <span>→</span></button></section></aside>
+    <section class="chart-panel panel"><div class="chart-toolbar"><div class="range-tabs" role="group" aria-label="Chart-Zeitraum">${["1m", "5m", "15m", "1h", "1d", "1w"].map((x, i) => `<button data-interval="${x}" class="${x === "1d" ? "selected" : ""}">${x.toUpperCase()}</button>`).join("")}</div><div class="chart-tools"><button class="tool-btn selected" data-charttype="candle" title="Kerzenchart">▥ <span>KERZEN</span></button><span class="tool-sep"></span><button class="tool-btn" data-action="indicator" aria-label="Indikatoren verwalten" aria-haspopup="dialog">≡ <span>Indikatoren <b id="indicator-count"></b></span></button><button class="tool-btn" data-action="fullscreen" title="Chart vergrößern">⛶</button></div></div><div class="chart-legend"><span><i class="legend-square up"></i> OPEN <b id="ohlc-o">—</b></span><span><i class="legend-square down"></i> HIGH <b id="ohlc-h">—</b></span><span>LOW <b id="ohlc-l">—</b></span><span>CLOSE <b id="ohlc-c">—</b></span><span class="legend-volume">VOLUME <b id="ohlc-v">—</b></span></div><div class="chart-wrap"><div id="price-chart"></div><div id="chart-empty" class="chart-empty" hidden><span>◌</span><b>Keine Kursdaten verfügbar</b><small>Die Verbindung wird erneut versucht.</small></div></div><div class="chart-foot"><span>Quelle: <b id="chart-source">MARKT-DATEN</b></span><span>Währung: USD</span></div></section>
+    <section class="lower-grid"><article class="panel mini-panel"><div class="mini-heading"><div><span class="eyebrow">TECHNISCHE ANALYSE</span><h3>Indikatoren</h3></div><button class="text-btn" data-action="indicator" aria-haspopup="dialog">Verwalten</button></div><div class="indicator-list" id="indicator-list"></div><div class="indicator-note" id="indicator-values"></div></article><article class="panel mini-panel market-snapshot"><div class="mini-heading"><div><span class="eyebrow">MARKTDATEN</span><h3>Letzter Kursbalken</h3></div><span class="as-of" id="as-of-label">—</span></div><div class="stats-grid"><div><span>HOCH</span><b id="stat-high">—</b></div><div><span>TIEF</span><b id="stat-low">—</b></div><div><span>ERÖFFNUNG</span><b id="stat-open">—</b></div><div><span>VORHERIGER SCHLUSS</span><b id="stat-prev">—</b></div></div></article></section></section>
+    <aside class="right-column" id="right-column"><section class="panel movers"><div class="side-heading"><div><span class="eyebrow">MARKT PULS</span><h3>Watchlist-Momentum</h3></div><button class="text-btn" data-view="research">RESEARCH →</button></div><div class="mover-list" id="movers"></div><div class="side-foot">WATCHLIST · KEIN MARKT-SCANNER</div></section><section class="panel news-panel"><div class="side-heading"><div><span class="eyebrow" id="news-symbol"></span><h3>Marktnachrichten</h3></div><button class="text-btn" data-action="refresh-news" hidden>Neu laden</button></div><div class="news-list" id="news-list" aria-live="polite"></div></section><section class="panel copilot-card"><div class="copilot-head"><span class="ai-spark">✳</span><div><b>Terminal Copilot</b><span>KI-gestützte Marktanalyse</span></div><span class="beta">BETA</span></div><div class="prompt-pills"><button data-prompt="Fasse die heutige Marktbewegung zusammen.">Tagesausblick</button><button id="copilot-symbol-prompt" data-prompt="Was bewegt ${state.selected} heute?">${state.selected} analysieren</button></div><button class="ask-btn" data-view="copilot">Frage stellen <span>→</span></button></section></aside>
     <section class="splc-workspace" id="splc-workspace" hidden></section>
   </main>
-  <footer class="statusbar"><div><span class="status-led" id="connection-dot" aria-hidden="true"></span><span id="connection-label">DEMO-DATEN · LOKAL</span><span class="status-divider"></span>KEIN HANDELSMODUL</div><div><span>NYSE</span><b>09:30–16:00 ET</b><span class="status-divider"></span><span>NASDAQ</span><b>09:30–16:00 ET</b></div><div><span>MARKT-DATEN FÜR INFORMATIONEN</span><span class="status-divider"></span>© 2025 MARKT TERMINAL</div></footer>
-  <div class="toast" id="toast" role="status"></div><dialog id="command-dialog" closedby="any" aria-labelledby="command-title" class="command-dialog"><form id="command-form"><div class="command-title"><span class="brand-mark">M</span><b id="command-title">Terminal-Befehl</b><kbd>ESC</kbd></div><div class="command-input-wrap"><span>›</span><input id="command-input" autofocus autocomplete="off" placeholder="Symbol oder Befehl eingeben…" aria-label="Terminal-Befehl"></div><div class="command-hints"><span>BEISPIELE</span><button type="button" data-command="NVDA">NVDA</button><button type="button" data-command="QQQ">QQQ</button><button type="button" data-command="BTC/USD">BTC/USD</button><button type="button" data-command="RESEARCH">RESEARCH</button></div><button class="dialog-close" type="button" data-action="close-command" aria-label="Schließen">×</button></form></dialog>
+  <footer class="statusbar"><div><span class="status-led" id="connection-dot" aria-hidden="true"></span><span id="connection-label">DEMO-DATEN · LOKAL</span><span class="status-divider"></span>KEIN HANDELSMODUL</div><div><span>NYSE</span><b>09:30–16:00 ET</b><span class="status-divider"></span><span>NASDAQ</span><b>09:30–16:00 ET</b></div><div><span>MARKT-DATEN FÜR INFORMATIONEN</span><span class="status-divider"></span>© Terminal</div></footer>
+  <div class="toast" id="toast" role="status"></div><dialog id="command-dialog" closedby="any" aria-labelledby="command-title" class="command-dialog"><form id="command-form"><div class="command-title"><img src="${import.meta.env.BASE_URL}terminal.svg" class="brand-mark" width="20" height="20" alt=""><b id="command-title">Terminal-Befehl</b><kbd>ESC</kbd></div><div class="command-input-wrap"><span>›</span><input id="command-input" autofocus autocomplete="off" placeholder="Symbol oder Befehl eingeben…" aria-label="Terminal-Befehl"></div><div class="command-hints"><span>BEISPIELE</span><button type="button" data-command="NVDA">NVDA</button><button type="button" data-command="QQQ">QQQ</button><button type="button" data-command="BTC/USD">BTC/USD</button><button type="button" data-command="RESEARCH">RESEARCH</button></div><button class="dialog-close" type="button" data-action="close-command" aria-label="Schließen">×</button></form></dialog>
   <dialog id="add-dialog" closedby="any" aria-labelledby="add-title" class="small-dialog"><form id="add-form" method="dialog"><h3 id="add-title">Symbol zur Watchlist</h3><p>Gib ein Börsensymbol ein, zum Beispiel AAPL oder BTC/USD.</p><input id="add-input" autofocus placeholder="SYMBOL" aria-label="Börsensymbol"><div class="dialog-actions"><button class="secondary-btn" type="button" data-action="close-add">ABBRECHEN</button><button class="primary-btn" id="confirm-add" type="submit">HINZUFÜGEN</button></div><button class="dialog-close" type="button" data-action="close-add" aria-label="Schließen">×</button></form></dialog>
-  <dialog id="chat-dialog" closedby="any" aria-labelledby="chat-title" class="chat-dialog"><div class="chat-shell"><div class="chat-top"><div><span class="ai-spark">✳</span><b id="chat-title">Markt Copilot</b><span class="beta">BETA</span></div><button class="dialog-close" data-action="close-chat" aria-label="Schließen">×</button></div><div class="chat-context">KONTEXT <b id="chat-context">NVDA · 1D</b></div><div class="chat-body" id="chat-body"><div class="chat-welcome"><span class="ai-spark">✳</span><b>Was möchtest du über die Märkte wissen?</b><p>Ich kann Kurse einordnen, Unternehmensmeldungen zusammenfassen und Kennzahlen erklären.</p><button data-prompt="Fasse die heutige Marktbewegung zusammen.">Fasse die heutige Marktbewegung zusammen</button><button id="chat-risk-prompt" data-prompt="Was sind die wichtigsten Risiken für ${state.selected}?">Welche Risiken gibt es für ${state.selected}?</button></div></div><form class="chat-form" id="chat-form"><input id="chat-input" autofocus placeholder="Frage zu Märkten oder Symbolen…" aria-label="Nachricht an Markt Copilot"><button aria-label="Senden">↑</button></form><div class="chat-disclaimer">KI-Antworten können Fehler enthalten. Keine Anlageberatung.</div></div></dialog>
+  <dialog id="indicator-dialog" class="indicator-dialog" closedby="any" aria-labelledby="indicator-title">
+    <header><h2 id="indicator-title">Indikatoren</h2><button class="dialog-close" data-action="close-indicators" aria-label="Schließen">×</button></header>
+    <p>Die Auswahl wirkt sofort und wird auf diesem Gerät gespeichert.</p>
+    ${indicatorGroups.map((group) => `<fieldset><legend>${group}</legend>${indicators.filter((item) => item.group === group).map(({ id, label }) => `<label><input type="checkbox" data-indicator-option="${id}"><span><b>${id === "QQQ REL" ? "Vergleich mit QQQ" : id}</b><small>${label}</small></span></label>`).join("")}</fieldset>`).join("")}
+    <footer><button class="primary-btn" data-action="close-indicators">Fertig</button></footer>
+  </dialog>
+  <dialog id="chat-dialog" closedby="any" aria-labelledby="chat-title" class="chat-dialog"><div class="chat-shell"><div class="chat-top"><div><span class="ai-spark">✳</span><b id="chat-title">Terminal Copilot</b><span class="beta">BETA</span></div><button class="dialog-close" data-action="close-chat" aria-label="Schließen">×</button></div><div class="chat-context">KONTEXT <b id="chat-context">NVDA · 1D</b></div><div class="chat-body" id="chat-body"><div class="chat-welcome"><span class="ai-spark">✳</span><b>Was möchtest du über die Märkte wissen?</b><p>Ich kann Kurse einordnen, Unternehmensmeldungen zusammenfassen und Kennzahlen erklären.</p><button data-prompt="Fasse die heutige Marktbewegung zusammen.">Fasse die heutige Marktbewegung zusammen</button><button id="chat-risk-prompt" data-prompt="Was sind die wichtigsten Risiken für ${state.selected}?">Welche Risiken gibt es für ${state.selected}?</button></div></div><form class="chat-form" id="chat-form"><input id="chat-input" autofocus placeholder="Frage zu Märkten oder Symbolen…" aria-label="Nachricht an Terminal Copilot"><button aria-label="Senden">↑</button></form><div class="chat-disclaimer">KI-Antworten können Fehler enthalten. Keine Anlageberatung.</div></div></dialog>
 `;
 
 let chart,
@@ -364,11 +391,26 @@ async function loadBars() {
   renderQuoteStatus();
 }
 function activeIndicator(name) {
-  return Boolean(
-    document
-      .querySelector(`[data-indicator="${name}"]`)
-      ?.classList.contains("active"),
-  );
+  return state.indicators.has(name);
+}
+function renderIndicators() {
+  $("#indicator-count").textContent = state.indicators.size;
+  $("#indicator-list").innerHTML = indicators
+    .filter(({ id }) => activeIndicator(id))
+    .map(({ id, color }) => `<button class="indicator-chip active" data-indicator="${id}" aria-label="${id} entfernen">${color ? `<i style="background:${color}" aria-hidden="true"></i>` : ""}${id}<b aria-hidden="true">×</b></button>`)
+    .join("") || '<span class="indicator-note">Keine Indikatoren ausgewählt.</span>';
+  for (const option of document.querySelectorAll("[data-indicator-option]")) {
+    option.checked = activeIndicator(option.dataset.indicatorOption);
+  }
+}
+function setIndicator(id, enabled) {
+  if (enabled) state.indicators.add(id);
+  else state.indicators.delete(id);
+  try {
+    localStorage.setItem("terminal-indicators", JSON.stringify([...state.indicators]));
+  } catch {}
+  renderIndicators();
+  applyIndicators();
 }
 function applyIndicators() {
   const bars = state.bars;
@@ -411,12 +453,12 @@ function applyIndicators() {
       let pv = 0,
         vol = 0;
       series.setData(
-        bars.map((b) => {
-          const v = b.volume || 1,
+        bars.flatMap((b) => {
+          const v = Math.max(0, b.volume || 0),
             typical = (b.high + b.low + b.close) / 3;
           pv += typical * v;
           vol += v;
-          return { time: b.time, value: +(pv / vol).toFixed(2) };
+          return vol ? [{ time: b.time, value: +(pv / vol).toFixed(2) }] : [];
         }),
       );
     } else if (name === "QQQ REL") {
@@ -452,9 +494,12 @@ function applyIndicators() {
     ? ranges.reduce((a, v) => a + v, 0) / ranges.length
     : 0;
   const values = [];
-  if (activeIndicator("RSI 14")) values.push(`RSI 14: ${rsi.toFixed(1)}`);
-  if (activeIndicator("ATR 14")) values.push(`ATR 14: $${atr.toFixed(2)}`);
-  values.push("VWAP-Anker: sichtbares Zeitfenster");
+  if (activeIndicator("RSI 14")) values.push(`RSI 14: ${changes.length < 14 ? "zu wenig Kursdaten" : gains === 0 && losses === 0 ? "50.0" : rsi.toFixed(1)}`);
+  if (activeIndicator("ATR 14")) values.push(`ATR 14: ${ranges.length < 14 ? "zu wenig Kursdaten" : fmt(atr)}`);
+  if (activeIndicator("VWAP") && !bars.some((bar) => bar.volume > 0)) values.push("VWAP: keine Volumendaten");
+  for (const period of [20, 50, 200]) {
+    if (activeIndicator(`SMA ${period}`) && bars.length < period) values.push(`SMA ${period}: zu wenig Kursdaten`);
+  }
   $("#indicator-values").textContent = values.join("   ·   ");
 }
 async function loadComparison(bars, interval, symbol) {
@@ -652,16 +697,59 @@ function drawMovers() {
         .join("")
     : '<div class="briefing-empty"><span>WATCHLIST-MOMENTUM</span><b>Noch keine Kursveränderungen</b><small>Werte erscheinen nach dem Laden von Kursdaten.</small></div>';
 }
+const newsDate = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short" });
+const newsCache = new Map();
 function renderNews() {
-  const items = state.briefs.slice(0, 4);
-  $("#news-list").innerHTML = items.length
-    ? items
-        .map(
-          (n) =>
-            `<article class="news-item"><span class="news-time">${esc(n.date || "HEUTE")} ${n.symbols?.[0] ? " · " + esc(n.symbols[0]) : ""}</span><b>${esc(n.title)}</b><p>${esc(n.text || "")}</p></article>`,
-        )
-        .join("")
-    : `<div class="briefing-empty"><span>RESEARCH-FEED</span><b>Keine Markt-Updates verfügbar</b><small>Veröffentlichte Briefings werden hier angezeigt.</small></div>`;
+  const list = $("#news-list");
+  if (!list) return;
+  const news = state.news;
+  const message = news?.message || "Nachrichten werden geladen …";
+  const yahooSymbol = state.selected === "NDX" ? "^NDX" : state.selected.replace("/", "-");
+  $("#news-symbol").textContent = state.selected;
+  $('[data-action="refresh-news"]').hidden = !state.session?.user?.id || news?.loading;
+  list.innerHTML = news?.items?.length
+    ? news.items.map(({ url, headline, source, publishedAt }) =>
+        `<article class="news-item"><span class="news-time">${esc(source)} · ${esc(newsDate.format(new Date(publishedAt)))}</span><a href="${esc(url)}" target="_blank" rel="noopener noreferrer"><b>${esc(headline)}</b> ↗</a></article>`,
+      ).join("")
+    : `<div class="news-status">${esc(message)}${news?.loading ? "" : `<a href="https://finance.yahoo.com/quote/${encodeURIComponent(yahooSymbol)}/news/" target="_blank" rel="noopener noreferrer">Bei Yahoo Finance öffnen ↗</a>`}</div>`;
+}
+async function loadNews({ refresh = false } = {}) {
+  const symbol = state.selected;
+  if (!state.session?.user?.id) {
+    state.news = { message: "Anmelden, um aktuelle Nachrichten zum Symbol zu sehen." };
+    renderNews();
+    return;
+  }
+  const cached = newsCache.get(symbol);
+  if (!refresh && cached && Date.now() - cached.at < 120_000) {
+    state.news = cached;
+    renderNews();
+    return;
+  }
+  const request = { loading: true };
+  state.news = request;
+  renderNews();
+  try {
+    const response = await fetch(`${API}/api/news?symbol=${encodeURIComponent(symbol)}`, {
+      headers: authHeaders(),
+      signal: AbortSignal.timeout(8000),
+    });
+    const data = await response.json();
+    if (data.code === "news_not_configured") {
+      if (state.news === request) state.news = { message: "Der Nachrichtenanbieter ist noch nicht eingerichtet." };
+      renderNews();
+      return;
+    }
+    if (!response.ok) throw new Error();
+    const items = data.items.filter((item) => typeof item.url === "string" && /^https?:\/\//i.test(item.url) && Number.isFinite(Date.parse(item.publishedAt)));
+    const result = { items, at: Date.now(), message: "Keine aktuellen Meldungen zu diesem Symbol gefunden." };
+    if (newsCache.size >= 32) newsCache.delete(newsCache.keys().next().value);
+    newsCache.set(symbol, result);
+    if (state.news === request) state.news = result;
+  } catch {
+    if (state.news === request) state.news = { message: "Der Nachrichtenfeed ist derzeit nicht erreichbar." };
+  }
+  renderNews();
 }
 function renderView(view) {
   state.view = view;
@@ -827,6 +915,7 @@ function selectSymbol(symbol) {
     `${symbol} · ${state.interval.toUpperCase()}`;
   renderQuoteStatus();
   loadBars();
+  void loadNews();
   if (state.view === "splc") renderSPLC();
   connectStream();
 }
@@ -1035,7 +1124,6 @@ async function loadStatic() {
     if (b.ok) state.briefs = await b.json();
     if (s.ok) state.supply = await s.json();
   } catch {}
-  renderNews();
 }
 async function init() {
   if (location.hash.includes("token=")) {
@@ -1044,6 +1132,7 @@ async function init() {
     history.replaceState(null, "", location.pathname + location.search);
   }
   initChart();
+  renderIndicators();
   await loadStatic();
   try {
     const res = await fetch(`${API}/api/session`, { headers: authHeaders() });
@@ -1088,7 +1177,7 @@ async function init() {
     `${state.selected} · ${state.interval.toUpperCase()}`;
   drawWatchlist();
   drawMovers();
-  renderNews();
+  void loadNews();
   loadBars();
   if (state.session?.user?.id) connectStream();
 }
@@ -1137,18 +1226,10 @@ document.addEventListener("click", (e) => {
     runCommand(cmd.dataset.command);
     return;
   }
-  const ind = e.target.closest("[data-indicator]");
-  if (ind) {
-    ind.classList.toggle("active");
-    ind.querySelector("b").textContent = ind.classList.contains("active")
-      ? "×"
-      : "+";
-    applyIndicators();
-    toast(
-      ind.classList.contains("active")
-        ? `${ind.dataset.indicator} aktiviert`
-        : `${ind.dataset.indicator} entfernt`,
-    );
+  const indicator = e.target.closest("[data-indicator]");
+  if (indicator) {
+    setIndicator(indicator.dataset.indicator, false);
+    $(".mini-heading [data-action='indicator']").focus();
     return;
   }
   const action = e.target.closest("[data-action]")?.dataset.action;
@@ -1178,17 +1259,9 @@ document.addEventListener("click", (e) => {
     persistWatchlist();
     connectStream();
   }
-  if (action === "indicator") {
-    const candidates = ["SMA 50", "SMA 200", "ATR 14", "VWAP", "QQQ REL"];
-    const next = candidates.find((n) => !activeIndicator(n));
-    if (next) {
-      const chip = $(`[data-indicator="${next}"]`);
-      chip?.classList.add("active");
-      if (chip) chip.querySelector("b").textContent = "×";
-      applyIndicators();
-      toast(`${next} aktiviert`);
-    } else toast("Alle verfügbaren Indikatoren sind eingeblendet");
-  }
+  if (action === "indicator") $("#indicator-dialog").showModal();
+  if (action === "close-indicators") $("#indicator-dialog").close();
+  if (action === "refresh-news") void loadNews({ refresh: true });
   if (action === "fullscreen") $(".chart-panel").classList.toggle("expanded");
   if (action === "close-add") $("#add-dialog").close();
   if (action === "close-chat") $("#chat-dialog").close();
@@ -1214,6 +1287,9 @@ document.addEventListener("click", (e) => {
   toast(`${symbol} entfernt`);
   const remaining = [...document.querySelectorAll("#watch-list .watch-row")];
   (remaining[Math.min(oldIndex, remaining.length - 1)] || $("#watch-filter")).focus();
+});
+$("#indicator-dialog").addEventListener("change", (e) => {
+  if (e.target.matches("[data-indicator-option]")) setIndicator(e.target.dataset.indicatorOption, e.target.checked);
 });
 $("#watch-filter").addEventListener("input", (e) =>
   drawWatchlist(e.target.value),

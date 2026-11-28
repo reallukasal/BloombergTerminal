@@ -4,6 +4,7 @@ import cors from "cors";
 import { requireSession, issueSession, cookieValue, oauthStateCookie, isAllowlisted } from "./auth.js";
 import { getWatchlist, normalizeSymbols, putWatchlist, saveGithubCredential } from "./watchlist.js";
 import { getBars, getLatestBars, isSupportedSymbol, latestPrice, normalizeInterval } from "./market.js";
+import { getMarketNews } from "./marketNews.js";
 import { streamResearchAnswer } from "./copilot.js";
 
 const app = express();
@@ -74,6 +75,19 @@ app.get("/api/bars", requireSession, async (req, res, next) => {
     const interval = normalizeInterval(req.query.interval);
     res.json(await getBars(symbol, interval));
   } catch (error) { next(error); }
+});
+
+app.get("/api/news", requireSession, async (req, res) => {
+  const symbol = String(req.query.symbol ?? "").trim().toUpperCase();
+  if (!isSupportedSymbol(symbol)) return res.status(400).json({ error: "Unsupported symbol" });
+  if (!process.env.ALPACA_API_KEY || !process.env.ALPACA_API_SECRET) {
+    return res.status(503).json({ code: "news_not_configured" });
+  }
+  try {
+    res.json({ items: await getMarketNews(symbol) });
+  } catch {
+    res.status(503).json({ error: "Market news unavailable" });
+  }
 });
 
 app.get("/api/stream", requireSession, async (req, res) => {

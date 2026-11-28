@@ -2405,3 +2405,51 @@ dialog::backdrop {
     border-color: CanvasText;
   }
 }
+
+.brand img.brand-mark { display: block; background: transparent; }
+.mini-heading > .text-btn { margin-left: auto; align-self: center; }
+.indicator-chip i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+}
+#indicator-count { font-variant-numeric: tabular-nums; }
+.indicator-dialog {
+  width: min(480px, calc(100vw - 24px));
+  max-height: calc(100dvh - 28px);
+  padding: 20px;
+}
+.indicator-dialog h2 { margin: 0 42px 4px 0; font-size: 1.35rem; }
+.indicator-dialog p { margin: 0 0 14px; color: var(--muted); }
+.indicator-dialog fieldset { border: 0; padding: 0; margin: 0 0 12px; }
+.indicator-dialog legend { font-weight: 650; color: var(--muted); padding: 0 0 5px; }
+.indicator-dialog label {
+  min-height: 44px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 7px 9px;
+  border-radius: 9px;
+  cursor: pointer;
+}
+.indicator-dialog label:hover,
+.indicator-dialog label:has(input:checked) { background: var(--panel2); }
+.indicator-dialog label span { display: grid; gap: 2px; }
+.indicator-dialog label small { color: var(--muted); }
+.indicator-dialog input {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  accent-color: var(--accent);
+}
+.indicator-dialog footer { display: flex; justify-content: flex-end; }
+.news-status { color: var(--muted); padding: 15px 0 4px; font-size: .84rem; }
+.news-item > a {
+  color: var(--text);
+  display: block;
+  font-size: .86rem;
+  overflow-wrap: anywhere;
+}
+.news-item > a:hover { color: var(--accent); text-decoration: underline; }
+.news-status a { display: block; margin-top: 8px; color: var(--accent); }

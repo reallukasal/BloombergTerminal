@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { issueSession, isAllowlisted, readSession } from "./auth.js";
 import { getBars, getLatestBars, isSupportedSymbol, latestPrice, normalizeInterval } from "./market.js";
+import { getMarketNews } from "./marketNews.js";
 import { getPublicResearchContext, selectSymbolResearch } from "./publicResearch.js";
 
 test("signed sessions verify and reject modified credentials", () => {
@@ -149,4 +150,33 @@ test("Copilot research fetches only fixed JSON feeds under the configured Pages 
     assert.match(context, /Skyworks Solutions Incorporated/);
     assert.doesNotMatch(context, /Unrelated/);
   } finally { globalThis.fetch = originalFetch; }
+});
+
+test("market news requests the provider symbol and returns only newest valid headlines", async () => {
+  process.env.ALPACA_API_KEY = "test-key";
+  process.env.ALPACA_API_SECRET = "test-secret";
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async (input, init) => {
+    calls++;
+    const request = new URL(String(input));
+    assert.equal(request.origin, "https://data.alpaca.markets");
+    assert.equal(request.searchParams.get("symbols"), "BTCUSD");
+    assert.equal(request.searchParams.get("include_content"), "false");
+    assert.equal(new Headers(init?.headers).get("APCA-API-KEY-ID"), "test-key");
+    return Response.json({ news: [
+      { headline: "Older", created_at: "2026-11-27T08:00:00Z", url: "https://example.com/older", source: "Example" },
+      { headline: "Invalid", created_at: "2026-11-27T09:00:00Z", url: "ftp://example.com" },
+      { headline: "Newer", created_at: "2026-11-28T08:00:00Z", url: "https://example.com/newer", content: "Publisher content" },
+    ] });
+  };
+  try {
+    const items = await getMarketNews("BTC/USD");
+    assert.deepEqual(items.map(({ headline }) => headline), ["Newer", "Older"]);
+    assert.deepEqual(Object.keys(items[0]).sort(), ["headline", "publishedAt", "source", "url"]);
+    assert.deepEqual(await getMarketNews("BTC/USD"), items);
+    assert.equal(calls, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
