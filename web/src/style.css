@@ -815,7 +815,7 @@ button:hover {
 }
 .copilot-card {
   padding: 13px;
-  background: linear-gradient(135deg, #ffffff, #ffffff);
+  background: var(--panel);
   border-color: var(--line);
 }
 .copilot-head {
@@ -1670,7 +1670,7 @@ dialog::backdrop {
   align-items: center;
   justify-content: center;
   text-align: center;
-  background: radial-gradient(ellipse at 50% 25%, #ffffff, #ffffff 70%);
+  background: var(--panel);
   padding: 25px;
 }
 .company-kicker {
@@ -1815,6 +1815,7 @@ dialog::backdrop {
   --accent: #2559a6;
   --accent-soft: #e7effc;
   --mono: system-ui, sans-serif;
+  --control-border: #7e8a9a;
   --chart-bg: #ffffff;
   --chart-grid: #e7ecf3;
   --chart-edge: #d7dfe9;
@@ -1825,9 +1826,7 @@ dialog::backdrop {
 html { background: var(--bg); }
 body {
   min-width: 320px;
-  background:
-    radial-gradient(ellipse at 48% -22%, #f6f8fb, transparent 58%),
-    var(--bg);
+  background: var(--bg);
   color: var(--text);
   font-size: 13px;
   line-height: 1.45;
@@ -1876,7 +1875,7 @@ button:active { transform: translateY(1px); }
   gap: 14px;
 }
 .panel, .splc-column, .splc-company {
-  background: linear-gradient(150deg, #ffffff 0%, #ffffff 100%);
+  background: var(--panel);
   border: 1px solid #dce3eb;
   border-radius: 3px;
   box-shadow: 0 8px 26px #24344720;
@@ -1958,7 +1957,7 @@ button:active { transform: translateY(1px); }
 .news-item > b { color: #202a38; font-size: 12px; }
 .news-item p { color: #202a38; font-size: 11px; }
 .news-item a, .supply-node > a { color: #202a38; }
-.copilot-card { background: linear-gradient(145deg, #ffffff, #ffffff); border-color: var(--line); }
+.copilot-card { background: var(--panel); border-color: var(--line); }
 .ai-spark { color: #202a38; }
 .copilot-head > div span { color: #556477; }
 .copilot-head b, .chat-top b { font-size: 11px; }
@@ -1999,7 +1998,7 @@ dialog::backdrop { background: #243447c9; backdrop-filter: blur(3px); }
 .node-company:hover:not(:disabled) { color: #202a38; }
 .node-period { color: #556477; }
 .source-missing { color: #556477; }
-.splc-company { background: radial-gradient(ellipse at 50% 25%, #f6f8fb, #ffffff 72%); }
+.splc-company { background: var(--panel); }
 .company-kicker, .company-footnote { color: #556477; }
 .company-monogram { border-color: var(--line); background: #f6f8fb; color: #202a38; border-radius: 3px; }
 .company-symbol { color: #202a38; }
@@ -2125,7 +2124,7 @@ button:active { transform: scale(.975); transition-duration: 75ms; }
   border: none;
   border-radius: 12px;
   color: white;
-  background: linear-gradient(145deg, #344963, #19273e);
+  background: #24344b;
 }
 .brand-sub { font: inherit; letter-spacing: inherit; color: inherit; }
 .market-state { letter-spacing: .02em; font-size: .75rem; }
@@ -2209,7 +2208,7 @@ button:active { transform: scale(.975); transition-duration: 75ms; }
 .subtle-icon { min-width: 40px; min-height: 40px; }
 
 .instrument {
-  background: linear-gradient(115deg, #ffffff 25%, #e5eef9 100%);
+  background: var(--panel);
   padding: clamp(16px, 2vw, 27px);
 }
 .instrument-name { font-size: clamp(1.1rem, 1.6vw, 1.45rem); letter-spacing: -.025em; }
@@ -2263,7 +2262,7 @@ button:active { transform: scale(.975); transition-duration: 75ms; }
 .news-time, .as-of, .side-foot { color: var(--muted); }
 
 .copilot-card {
-  background: linear-gradient(145deg, #eee9fc, #ffffff 85%);
+  background: var(--panel);
   padding: 18px;
 }
 .ai-spark, .beta { color: #634394; }
@@ -2303,7 +2302,7 @@ dialog::backdrop { background: #27395155; backdrop-filter: blur(4px); }
 .chat-message { border-radius: 16px; background: var(--panel2); }
 .chat-message.user { background: var(--accent-soft); }
 .chat-disclaimer { font-size: .7rem; }
-.splc-company { border-radius: 24px; background: linear-gradient(140deg, #e2eef8, #ffffff); }
+.splc-company { border-radius: 24px; background: var(--panel); }
 .splc-company h1 { font-size: clamp(1.7rem, 3vw, 2.5rem); line-height: 1.08; letter-spacing: -.045em; }
 .splc-column h2 { font-size: 1.15rem; letter-spacing: -.02em; }
 .supply-node { border-radius: 15px; background: var(--panel2); }
@@ -2339,4 +2338,70 @@ dialog::backdrop { background: #27395155; backdrop-filter: blur(4px); }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .topbar { background: var(--panel); backdrop-filter: none; }
   dialog::backdrop { backdrop-filter: none; }
+}
+
+/* Keep controls legible independently of shadows and author colors. */
+.watch-search,
+.small-dialog input,
+.chat-form {
+  border-color: var(--control-border);
+}
+.watch-search:focus-within,
+.chat-form:focus-within {
+  border-color: var(--accent);
+}
+.chart-toolbar button:focus-visible {
+  outline-offset: -2px !important;
+}
+.nav-item.active {
+  box-shadow: inset 0 0 0 1px var(--control-border);
+}
+.watch-row-shell.selected {
+  box-shadow: inset 2px 0 var(--accent);
+}
+.panel-heading h2,
+.side-heading h3,
+.splc-company h1,
+.chat-welcome > b,
+.directory-item > b {
+  text-wrap: balance;
+}
+.news-item p,
+.directory-item p,
+.supply-node p {
+  overflow-wrap: anywhere;
+}
+.watch-list,
+.chat-body {
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+dialog:modal,
+.chat-body {
+  overscroll-behavior: contain;
+}
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chat-body { scroll-behavior: smooth; }
+}
+@media (prefers-contrast: more) {
+  .panel, .splc-column, .splc-company, .watch-search, .small-dialog input, .chat-form {
+    border-color: var(--text);
+  }
+}
+@media (forced-colors: active) {
+  :focus-visible { outline-color: Highlight !important; }
+  .nav-item.active,
+  .watch-row-shell.selected,
+  .range-tabs button.selected,
+  .indicator-chip.active {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .panel, .splc-column, .splc-company, .watch-search, .small-dialog input, .chat-form {
+    border-color: CanvasText;
+  }
 }

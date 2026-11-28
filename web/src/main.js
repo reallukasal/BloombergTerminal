@@ -118,9 +118,9 @@ document.querySelector("#app").innerHTML = `
     <section class="splc-workspace" id="splc-workspace" hidden></section>
   </main>
   <footer class="statusbar"><div><span class="status-led" id="connection-dot" aria-hidden="true"></span><span id="connection-label">DEMO-DATEN · LOKAL</span><span class="status-divider"></span>KEIN HANDELSMODUL</div><div><span>NYSE</span><b>09:30–16:00 ET</b><span class="status-divider"></span><span>NASDAQ</span><b>09:30–16:00 ET</b></div><div><span>MARKT-DATEN FÜR INFORMATIONEN</span><span class="status-divider"></span>© 2025 MARKT TERMINAL</div></footer>
-  <div class="toast" id="toast" role="status"></div><dialog id="command-dialog" class="command-dialog"><form id="command-form"><div class="command-title"><span class="brand-mark">M</span><b>Terminal-Befehl</b><kbd>ESC</kbd></div><div class="command-input-wrap"><span>›</span><input id="command-input" autocomplete="off" placeholder="Symbol oder Befehl eingeben…" aria-label="Terminal-Befehl"></div><div class="command-hints"><span>BEISPIELE</span><button type="button" data-command="NVDA">NVDA</button><button type="button" data-command="QQQ">QQQ</button><button type="button" data-command="BTC/USD">BTC/USD</button><button type="button" data-command="RESEARCH">RESEARCH</button></div><button class="dialog-close" type="button" data-action="close-command" aria-label="Schließen">×</button></form></dialog>
-  <dialog id="add-dialog" class="small-dialog"><form method="dialog"><h3>Symbol zur Watchlist</h3><p>Gib ein Börsensymbol ein, zum Beispiel AAPL oder BTC/USD.</p><input id="add-input" placeholder="SYMBOL" aria-label="Börsensymbol"><div class="dialog-actions"><button class="secondary-btn" value="cancel">ABBRECHEN</button><button class="primary-btn" id="confirm-add" value="default">HINZUFÜGEN</button></div><button class="dialog-close" value="cancel" aria-label="Schließen">×</button></form></dialog>
-  <dialog id="chat-dialog" class="chat-dialog"><div class="chat-shell"><div class="chat-top"><div><span class="ai-spark">✳</span><b>Markt Copilot</b><span class="beta">BETA</span></div><button class="dialog-close" data-action="close-chat" aria-label="Schließen">×</button></div><div class="chat-context">KONTEXT <b id="chat-context">NVDA · 1D</b></div><div class="chat-body" id="chat-body"><div class="chat-welcome"><span class="ai-spark">✳</span><b>Was möchtest du über die Märkte wissen?</b><p>Ich kann Kurse einordnen, Unternehmensmeldungen zusammenfassen und Kennzahlen erklären.</p><button data-prompt="Fasse die heutige Marktbewegung zusammen.">Fasse die heutige Marktbewegung zusammen</button><button id="chat-risk-prompt" data-prompt="Was sind die wichtigsten Risiken für ${state.selected}?">Welche Risiken gibt es für ${state.selected}?</button></div></div><form class="chat-form" id="chat-form"><input id="chat-input" placeholder="Frage zu Märkten oder Symbolen…" aria-label="Nachricht an Markt Copilot"><button aria-label="Senden">↑</button></form><div class="chat-disclaimer">KI-Antworten können Fehler enthalten. Keine Anlageberatung.</div></div></dialog>
+  <div class="toast" id="toast" role="status"></div><dialog id="command-dialog" closedby="any" aria-labelledby="command-title" class="command-dialog"><form id="command-form"><div class="command-title"><span class="brand-mark">M</span><b id="command-title">Terminal-Befehl</b><kbd>ESC</kbd></div><div class="command-input-wrap"><span>›</span><input id="command-input" autofocus autocomplete="off" placeholder="Symbol oder Befehl eingeben…" aria-label="Terminal-Befehl"></div><div class="command-hints"><span>BEISPIELE</span><button type="button" data-command="NVDA">NVDA</button><button type="button" data-command="QQQ">QQQ</button><button type="button" data-command="BTC/USD">BTC/USD</button><button type="button" data-command="RESEARCH">RESEARCH</button></div><button class="dialog-close" type="button" data-action="close-command" aria-label="Schließen">×</button></form></dialog>
+  <dialog id="add-dialog" closedby="any" aria-labelledby="add-title" class="small-dialog"><form id="add-form" method="dialog"><h3 id="add-title">Symbol zur Watchlist</h3><p>Gib ein Börsensymbol ein, zum Beispiel AAPL oder BTC/USD.</p><input id="add-input" autofocus placeholder="SYMBOL" aria-label="Börsensymbol"><div class="dialog-actions"><button class="secondary-btn" type="button" data-action="close-add">ABBRECHEN</button><button class="primary-btn" id="confirm-add" type="submit">HINZUFÜGEN</button></div><button class="dialog-close" type="button" data-action="close-add" aria-label="Schließen">×</button></form></dialog>
+  <dialog id="chat-dialog" closedby="any" aria-labelledby="chat-title" class="chat-dialog"><div class="chat-shell"><div class="chat-top"><div><span class="ai-spark">✳</span><b id="chat-title">Markt Copilot</b><span class="beta">BETA</span></div><button class="dialog-close" data-action="close-chat" aria-label="Schließen">×</button></div><div class="chat-context">KONTEXT <b id="chat-context">NVDA · 1D</b></div><div class="chat-body" id="chat-body"><div class="chat-welcome"><span class="ai-spark">✳</span><b>Was möchtest du über die Märkte wissen?</b><p>Ich kann Kurse einordnen, Unternehmensmeldungen zusammenfassen und Kennzahlen erklären.</p><button data-prompt="Fasse die heutige Marktbewegung zusammen.">Fasse die heutige Marktbewegung zusammen</button><button id="chat-risk-prompt" data-prompt="Was sind die wichtigsten Risiken für ${state.selected}?">Welche Risiken gibt es für ${state.selected}?</button></div></div><form class="chat-form" id="chat-form"><input id="chat-input" autofocus placeholder="Frage zu Märkten oder Symbolen…" aria-label="Nachricht an Markt Copilot"><button aria-label="Senden">↑</button></form><div class="chat-disclaimer">KI-Antworten können Fehler enthalten. Keine Anlageberatung.</div></div></dialog>
 `;
 
 let chart,
@@ -842,14 +842,13 @@ function openChat() {
   $("#chat-context").textContent =
     `${state.selected} · ${state.interval.toUpperCase()}`;
   $("#chat-dialog").showModal();
-  setTimeout(() => $("#chat-input").focus(), 100);
 }
 function appendMessage(role, text) {
   const div = document.createElement("div");
   div.className = `chat-message ${role}`;
   div.innerHTML = `<span>${role === "user" ? "DU" : "✳ COPILOT"}</span><p>${esc(text)}</p>`;
   $("#chat-body").append(div);
-  div.scrollIntoView({ behavior: "smooth", block: "end" });
+  $("#chat-body").scrollTo({ top: $("#chat-body").scrollHeight });
   return div.querySelector("p");
 }
 async function sendChat(message) {
@@ -1161,11 +1160,9 @@ document.addEventListener("click", (e) => {
   }
   if (action === "search") {
     $("#command-dialog").showModal();
-    setTimeout(() => $("#command-input").focus(), 50);
   }
   if (action === "add") {
     $("#add-dialog").showModal();
-    setTimeout(() => $("#add-input").focus(), 50);
   }
   if (action === "edit-watch") {
     state.watchEditing = !state.watchEditing;
@@ -1193,6 +1190,7 @@ document.addEventListener("click", (e) => {
     } else toast("Alle verfügbaren Indikatoren sind eingeblendet");
   }
   if (action === "fullscreen") $(".chart-panel").classList.toggle("expanded");
+  if (action === "close-add") $("#add-dialog").close();
   if (action === "close-chat") $("#chat-dialog").close();
   if (action === "close-command") $("#command-dialog").close();
 });
@@ -1224,12 +1222,14 @@ $("#command-form").addEventListener("submit", (e) => {
   e.preventDefault();
   runCommand($("#command-input").value);
 });
-$("#confirm-add").addEventListener("click", (e) => {
+$("#add-input").addEventListener("input", (e) => e.target.setCustomValidity(""));
+$("#add-form").addEventListener("submit", (e) => {
   e.preventDefault();
   const s = $("#add-input").value.trim().toUpperCase();
-  if (!s) return;
   if (!/^(?:[A-Z][A-Z0-9.-]{0,9}|(?:BTC|ETH)\/USD|NDX)$/.test(s)) {
-    toast("Bitte ein gültiges Börsensymbol eingeben.");
+    const input = $("#add-input");
+    input.setCustomValidity("Bitte ein gültiges Börsensymbol eingeben.");
+    input.reportValidity();
     return;
   }
   if (!state.symbols.includes(s)) state.symbols.unshift(s);
@@ -1247,12 +1247,16 @@ $("#chat-form").addEventListener("submit", (e) => {
   e.preventDefault();
   sendChat($("#chat-input").value);
 });
-$("#command-dialog").addEventListener("click", (e) => {
-  if (e.target === e.currentTarget) e.currentTarget.close();
-});
-$("#add-dialog").addEventListener("click", (e) => {
-  if (e.target === e.currentTarget) e.currentTarget.close();
-});
+if (!("closedBy" in HTMLDialogElement.prototype)) {
+  for (const dialog of document.querySelectorAll("dialog[closedby='any']")) {
+    dialog.addEventListener("click", (event) => {
+      if (event.target !== dialog) return;
+      const { left, right, top, bottom } = dialog.getBoundingClientRect();
+      if (event.clientX < left || event.clientX > right ||
+          event.clientY < top || event.clientY > bottom) dialog.close();
+    });
+  }
+}
 document.addEventListener("keydown", (e) => {
   if (
     e.key === "/" &&
@@ -1260,15 +1264,10 @@ document.addEventListener("keydown", (e) => {
   ) {
     e.preventDefault();
     $("#command-dialog").showModal();
-    $("#command-input").focus();
   }
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
     e.preventDefault();
     $("#watch-filter").focus();
-  }
-  if (e.key === "Escape") {
-    $("#command-dialog").close();
-    $("#add-dialog").close();
   }
 });
 setInterval(() => {
