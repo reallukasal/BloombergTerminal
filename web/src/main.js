@@ -86,6 +86,7 @@ const state = {
   chatMessages: [],
   briefs: [],
   supply: [],
+  watchEditing: false,
 };
 const $ = (s, root = document) => root.querySelector(s);
 const fmt = (v, s = "") =>
@@ -107,19 +108,19 @@ document.querySelector("#app").innerHTML = `
     <div class="market-state"><i class="live-dot" id="market-dot"></i><span>MARKTDATEN</span><b id="market-mode">DEMO</b><span class="top-divider"></span><span class="clock" id="clock">--:--:-- ET</span></div>
     <div class="top-actions"><button class="icon-btn" aria-label="Suche öffnen" title="Suche (/)" data-action="search"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg></button><button class="profile" id="profile" aria-label="Anmelden" title="Datenanbieter verbinden" data-action="login">↗</button></div>
   </header>
-  <nav class="main-nav"><div class="nav-links"><button class="nav-item active" data-view="chart">MÄRKTE</button><button class="nav-item" data-view="splc">SPLC</button><button class="nav-item" data-view="research">RESEARCH</button><button class="nav-item" data-view="copilot">COPILOT <span class="new-mark">AI</span></button></div><div class="nav-right"><span>US-MÄRKTE</span><span class="session-pill"><i></i> NYSE · NASDAQ</span></div></nav>
+  <nav class="main-nav" aria-label="Hauptnavigation"><div class="nav-links"><button class="nav-item active" data-view="chart" aria-current="page">MÄRKTE</button><button class="nav-item" data-view="splc">SPLC</button><button class="nav-item" data-view="research">RESEARCH</button><button class="nav-item" data-view="copilot">COPILOT <span class="new-mark">AI</span></button></div><div class="nav-right"><span>US-MÄRKTE</span><span class="session-pill"><i></i> NYSE · NASDAQ</span></div></nav>
   <main class="workspace">
     <aside class="watch-panel panel"><div class="panel-heading"><div><span class="eyebrow">MARKTÜBERSICHT</span><h2>Watchlist <span id="watch-count">11</span></h2></div><button class="subtle-icon" title="Symbol hinzufügen" aria-label="Symbol hinzufügen" data-action="add">+</button></div><label class="watch-search"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input id="watch-filter" placeholder="Symbol suchen…" aria-label="Watchlist filtern"><kbd>⌘ K</kbd></label><div class="watch-columns"><span>SYMBOL</span><span>LETZTER KURS</span><span>ÄND. %</span></div><div id="watch-list" class="watch-list"></div><div class="watch-footer"><span><i class="live-dot"></i> KURSE · API / DEMO</span><button data-action="edit-watch">BEARBEITEN</button></div></aside>
     <section class="center-column"><section class="instrument panel"><div class="instrument-top"><div><div class="instrument-name"><span class="instrument-icon" id="ticker-icon">N</span><span id="ticker-title">NVIDIA Corporation</span><span class="venue" id="venue">NASDAQ</span></div><div class="ticker-label" id="ticker-sub">NVDA · NVIDIA CORP.</div></div><button class="star-btn" title="Zur Watchlist hinzufügen" aria-label="Zur Watchlist hinzufügen" data-action="star">☆</button></div><div class="quote-row"><div class="quote-price" id="quote-price">—</div><div class="quote-change" id="quote-change">—</div><time class="quote-meta" id="quote-meta">KURSZEIT —</time><div class="quote-extra"><span>VOLUMEN <b id="quote-volume">—</b></span><span>MARKTKAP. <b id="quote-cap">—</b></span></div></div></section>
     <section class="chart-panel panel"><div class="chart-toolbar"><div class="range-tabs" role="group" aria-label="Chart-Zeitraum">${["1m", "5m", "15m", "1h", "1d", "1w"].map((x, i) => `<button data-interval="${x}" class="${x === "1d" ? "selected" : ""}">${x.toUpperCase()}</button>`).join("")}</div><div class="chart-tools"><button class="tool-btn selected" data-charttype="candle" title="Kerzenchart">▥ <span>KERZEN</span></button><span class="tool-sep"></span><button class="tool-btn" data-action="indicator">＋ <span>INDIKATOREN</span></button><button class="tool-btn" data-action="fullscreen" title="Chart vergrößern">⛶</button></div></div><div class="chart-legend"><span><i class="legend-square up"></i> OPEN <b id="ohlc-o">—</b></span><span><i class="legend-square down"></i> HIGH <b id="ohlc-h">—</b></span><span>LOW <b id="ohlc-l">—</b></span><span>CLOSE <b id="ohlc-c">—</b></span><span class="legend-volume">VOLUME <b id="ohlc-v">—</b></span></div><div class="chart-wrap"><div id="price-chart"></div><div id="chart-empty" class="chart-empty" hidden><span>◌</span><b>Keine Kursdaten verfügbar</b><small>Die Verbindung wird erneut versucht.</small></div></div><div class="chart-foot"><span>Quelle: <b id="chart-source">MARKT-DATEN</b></span><span>Währung: USD</span></div></section>
     <section class="lower-grid"><article class="panel mini-panel"><div class="mini-heading"><div><span class="eyebrow">TECHNISCHE ANALYSE</span><h3>Indikatoren</h3></div></div><div class="indicator-list" id="indicator-list"><button class="indicator-chip active" data-indicator="SMA 20">SMA <span>20</span><b>×</b></button><button class="indicator-chip" data-indicator="SMA 50">SMA <span>50</span><b>+</b></button><button class="indicator-chip" data-indicator="SMA 200">SMA <span>200</span><b>+</b></button><button class="indicator-chip active" data-indicator="RSI 14">RSI <span>14</span><b>×</b></button><button class="indicator-chip" data-indicator="ATR 14">ATR <span>14</span><b>+</b></button><button class="indicator-chip" data-indicator="VWAP">VWAP <b>+</b></button><button class="indicator-chip" data-indicator="QQQ REL">QQQ REL <b>+</b></button></div><div class="indicator-note" id="indicator-values">RSI 14: — · VWAP-Anker: sichtbares Zeitfenster</div></article><article class="panel mini-panel market-snapshot"><div class="mini-heading"><div><span class="eyebrow">MARKTDATEN</span><h3>Letzter Kursbalken</h3></div><span class="as-of" id="as-of-label">—</span></div><div class="stats-grid"><div><span>HOCH</span><b id="stat-high">—</b></div><div><span>TIEF</span><b id="stat-low">—</b></div><div><span>ERÖFFNUNG</span><b id="stat-open">—</b></div><div><span>VORHERIGER SCHLUSS</span><b id="stat-prev">—</b></div></div></article></section></section>
-    <aside class="right-column" id="right-column"><section class="panel movers"><div class="side-heading"><div><span class="eyebrow">MARKT PULS</span><h3>Watchlist-Momentum</h3></div><button class="text-btn" data-view="research">RESEARCH →</button></div><div class="mover-tabs"><button class="selected">BEOBACHTET</button></div><div class="mover-list" id="movers"></div><div class="side-foot">WATCHLIST · KEIN MARKT-SCANNER</div></section><section class="panel news-panel"><div class="side-heading"><div><span class="eyebrow">ÜBERBLICK</span><h3>Markt-Updates</h3></div><button class="text-btn" data-view="research">ALLE →</button></div><div class="news-list" id="news-list"></div></section><section class="panel copilot-card"><div class="copilot-head"><span class="ai-spark">✳</span><div><b>MARKT COPILOT</b><span>KI-gestützte Marktanalyse</span></div><span class="beta">BETA</span></div><div class="prompt-pills"><button data-prompt="Fasse die heutige Marktbewegung zusammen.">Tagesausblick</button><button data-prompt="Was bewegt ${state.selected} heute?">${state.selected} analysieren</button></div><button class="ask-btn" data-view="copilot">FRAGE STELLEN <span>→</span></button></section></aside>
+    <aside class="right-column" id="right-column"><section class="panel movers"><div class="side-heading"><div><span class="eyebrow">MARKT PULS</span><h3>Watchlist-Momentum</h3></div><button class="text-btn" data-view="research">RESEARCH →</button></div><div class="mover-list" id="movers"></div><div class="side-foot">WATCHLIST · KEIN MARKT-SCANNER</div></section><section class="panel news-panel"><div class="side-heading"><div><span class="eyebrow">ÜBERBLICK</span><h3>Markt-Updates</h3></div><button class="text-btn" data-view="research">ALLE →</button></div><div class="news-list" id="news-list"></div></section><section class="panel copilot-card"><div class="copilot-head"><span class="ai-spark">✳</span><div><b>MARKT COPILOT</b><span>KI-gestützte Marktanalyse</span></div><span class="beta">BETA</span></div><div class="prompt-pills"><button data-prompt="Fasse die heutige Marktbewegung zusammen.">Tagesausblick</button><button id="copilot-symbol-prompt" data-prompt="Was bewegt ${state.selected} heute?">${state.selected} analysieren</button></div><button class="ask-btn" data-view="copilot">FRAGE STELLEN <span>→</span></button></section></aside>
     <section class="splc-workspace" id="splc-workspace" hidden></section>
   </main>
-  <footer class="statusbar"><div><span class="status-led" id="connection-dot"></span><span id="connection-label">DEMO-DATEN · LOKAL</span><span class="status-divider"></span>KEIN HANDELSMODUL</div><div><span>NYSE</span><b>09:30–16:00 ET</b><span class="status-divider"></span><span>NASDAQ</span><b>09:30–16:00 ET</b></div><div><span>MARKT-DATEN FÜR INFORMATIONEN</span><span class="status-divider"></span>© 2025 MARKT TERMINAL</div></footer>
-  <div class="toast" id="toast" role="status"></div><dialog id="command-dialog" class="command-dialog"><form method="dialog"><div class="command-title"><span class="brand-mark">M</span><b>Terminal-Befehl</b><kbd>ESC</kbd></div><div class="command-input-wrap"><span>›</span><input id="command-input" autocomplete="off" placeholder="Symbol oder Befehl eingeben…" aria-label="Terminal-Befehl"></div><div class="command-hints"><span>BEISPIELE</span><button type="button" data-command="NVDA">NVDA</button><button type="button" data-command="QQQ">QQQ</button><button type="button" data-command="BTC/USD">BTC/USD</button><button type="button" data-command="RESEARCH">RESEARCH</button></div><button class="dialog-close" value="cancel" aria-label="Schließen">×</button></form></dialog>
+  <footer class="statusbar"><div><span class="status-led" id="connection-dot" aria-hidden="true"></span><span id="connection-label">DEMO-DATEN · LOKAL</span><span class="status-divider"></span>KEIN HANDELSMODUL</div><div><span>NYSE</span><b>09:30–16:00 ET</b><span class="status-divider"></span><span>NASDAQ</span><b>09:30–16:00 ET</b></div><div><span>MARKT-DATEN FÜR INFORMATIONEN</span><span class="status-divider"></span>© 2025 MARKT TERMINAL</div></footer>
+  <div class="toast" id="toast" role="status"></div><dialog id="command-dialog" class="command-dialog"><form id="command-form"><div class="command-title"><span class="brand-mark">M</span><b>Terminal-Befehl</b><kbd>ESC</kbd></div><div class="command-input-wrap"><span>›</span><input id="command-input" autocomplete="off" placeholder="Symbol oder Befehl eingeben…" aria-label="Terminal-Befehl"></div><div class="command-hints"><span>BEISPIELE</span><button type="button" data-command="NVDA">NVDA</button><button type="button" data-command="QQQ">QQQ</button><button type="button" data-command="BTC/USD">BTC/USD</button><button type="button" data-command="RESEARCH">RESEARCH</button></div><button class="dialog-close" type="button" data-action="close-command" aria-label="Schließen">×</button></form></dialog>
   <dialog id="add-dialog" class="small-dialog"><form method="dialog"><h3>Symbol zur Watchlist</h3><p>Gib ein Börsensymbol ein, zum Beispiel AAPL oder BTC/USD.</p><input id="add-input" placeholder="SYMBOL" aria-label="Börsensymbol"><div class="dialog-actions"><button class="secondary-btn" value="cancel">ABBRECHEN</button><button class="primary-btn" id="confirm-add" value="default">HINZUFÜGEN</button></div><button class="dialog-close" value="cancel" aria-label="Schließen">×</button></form></dialog>
-  <dialog id="chat-dialog" class="chat-dialog"><div class="chat-shell"><div class="chat-top"><div><span class="ai-spark">✳</span><b>MARKT COPILOT</b><span class="beta">BETA</span></div><button class="dialog-close" data-action="close-chat" aria-label="Schließen">×</button></div><div class="chat-context">KONTEXT <b id="chat-context">NVDA · 1D</b></div><div class="chat-body" id="chat-body"><div class="chat-welcome"><span class="ai-spark">✳</span><b>Was möchtest du über die Märkte wissen?</b><p>Ich kann Kurse einordnen, Unternehmensmeldungen zusammenfassen und Kennzahlen erklären.</p><button data-prompt="Fasse die heutige Marktbewegung zusammen.">Fasse die heutige Marktbewegung zusammen</button><button data-prompt="Was sind die wichtigsten Risiken für ${state.selected}?">Welche Risiken gibt es für ${state.selected}?</button></div></div><form class="chat-form" id="chat-form"><input id="chat-input" placeholder="Frage zu Märkten oder Symbolen…" aria-label="Nachricht an Markt Copilot"><button aria-label="Senden">↑</button></form><div class="chat-disclaimer">KI-Antworten können Fehler enthalten. Keine Anlageberatung.</div></div></dialog>
+  <dialog id="chat-dialog" class="chat-dialog"><div class="chat-shell"><div class="chat-top"><div><span class="ai-spark">✳</span><b>MARKT COPILOT</b><span class="beta">BETA</span></div><button class="dialog-close" data-action="close-chat" aria-label="Schließen">×</button></div><div class="chat-context">KONTEXT <b id="chat-context">NVDA · 1D</b></div><div class="chat-body" id="chat-body"><div class="chat-welcome"><span class="ai-spark">✳</span><b>Was möchtest du über die Märkte wissen?</b><p>Ich kann Kurse einordnen, Unternehmensmeldungen zusammenfassen und Kennzahlen erklären.</p><button data-prompt="Fasse die heutige Marktbewegung zusammen.">Fasse die heutige Marktbewegung zusammen</button><button id="chat-risk-prompt" data-prompt="Was sind die wichtigsten Risiken für ${state.selected}?">Welche Risiken gibt es für ${state.selected}?</button></div></div><form class="chat-form" id="chat-form"><input id="chat-input" placeholder="Frage zu Märkten oder Symbolen…" aria-label="Nachricht an Markt Copilot"><button aria-label="Senden">↑</button></form><div class="chat-disclaimer">KI-Antworten können Fehler enthalten. Keine Anlageberatung.</div></div></dialog>
 `;
 
 let chart,
@@ -133,24 +134,24 @@ function initChart() {
     width: el.clientWidth || 700,
     height: el.clientHeight || 400,
     layout: {
-      background: { type: ColorType.Solid, color: "#0b0f15" },
-      textColor: "#748091",
+      background: { type: ColorType.Solid, color: "#0b1420" },
+      textColor: "#8192a5",
       fontFamily: "IBM Plex Mono, monospace",
       fontSize: 10,
     },
-    grid: { vertLines: { color: "#151b24" }, horzLines: { color: "#151b24" } },
+    grid: { vertLines: { color: "#172331" }, horzLines: { color: "#172331" } },
     crosshair: {
       mode: CrosshairMode.Normal,
-      vertLine: { color: "#566273", labelBackgroundColor: "#242d39" },
-      horzLine: { color: "#566273", labelBackgroundColor: "#242d39" },
+      vertLine: { color: "#53718b", labelBackgroundColor: "#183247" },
+      horzLine: { color: "#53718b", labelBackgroundColor: "#183247" },
     },
     rightPriceScale: {
-      borderColor: "#202833",
+      borderColor: "#263748",
       scaleMargins: { top: 0.1, bottom: 0.23 },
     },
-    leftPriceScale: { visible: true, borderColor: "#202833" },
+    leftPriceScale: { visible: true, borderColor: "#263748" },
     timeScale: {
-      borderColor: "#202833",
+      borderColor: "#263748",
       timeVisible: true,
       secondsVisible: false,
       rightOffset: 3,
@@ -166,13 +167,13 @@ function initChart() {
     },
   });
   candles = chart.addSeries(CandlestickSeries, {
-    upColor: "#31c48d",
-    downColor: "#ee6675",
-    borderUpColor: "#31c48d",
-    borderDownColor: "#ee6675",
-    wickUpColor: "#31c48d",
-    wickDownColor: "#ee6675",
-    priceLineColor: "#718096",
+    upColor: "#31c99a",
+    downColor: "#f06b78",
+    borderUpColor: "#31c99a",
+    borderDownColor: "#f06b78",
+    wickUpColor: "#31c99a",
+    wickDownColor: "#f06b78",
+    priceLineColor: "#6d9fbe",
     lastValueVisible: true,
   });
   volumeSeries = chart.addSeries(HistogramSeries, {
@@ -601,6 +602,18 @@ function updateQuote(price, change) {
 }
 function drawWatchlist(filter = "") {
   const list = $("#watch-list");
+  const focused = document.activeElement;
+  const focusKind = focused?.matches("[data-remove]")
+    ? "remove"
+    : focused?.matches(".watch-row")
+      ? "row"
+      : null;
+  const focusSymbol =
+    focusKind === "remove"
+      ? focused.dataset.remove
+      : focusKind === "row"
+        ? focused.dataset.symbol
+        : "";
   const symbols = state.symbols.filter((s) =>
     `${s} ${names[s] || ""}`.toLowerCase().includes(filter.toLowerCase()),
   );
@@ -610,9 +623,16 @@ function drawWatchlist(filter = "") {
       .map((s) => {
         const p = state.prices[s] ?? (demoAllowed() ? seed[s] : undefined),
           ch = state.changes[s];
-        return `<button class="watch-row ${s === state.selected ? "selected" : ""}" data-symbol="${esc(s)}"><span class="watch-symbol"><i class="asset-dot ${s.includes("/") ? "crypto" : s === "NDX" || s === "QQQ" ? "index" : ""}"></i><span><b>${esc(s)}</b><small>${esc(names[s] || s.toUpperCase() + " INC.")}</small></span></span><span class="watch-price">${fmt(p, s)}</span><span class="watch-change ${ch == null ? "" : ch >= 0 ? "positive" : "negative"}">${ch == null ? "—" : `${ch > 0 ? "+" : ""}${ch.toFixed(2)}%`}</span></button>`;
+        return `<div class="watch-row-shell ${s === state.selected ? "selected" : ""}"><button class="watch-row" data-symbol="${esc(s)}"><span class="watch-symbol"><i class="asset-dot ${s.includes("/") ? "crypto" : s === "NDX" || s === "QQQ" ? "index" : ""}"></i><span><b>${esc(s)}</b><small>${esc(names[s] || s.toUpperCase() + " INC.")}</small></span></span><span class="watch-price">${fmt(p, s)}</span><span class="watch-change ${ch == null ? "" : ch >= 0 ? "positive" : "negative"}">${ch == null ? "—" : `${ch > 0 ? "+" : ""}${ch.toFixed(2)}%`}</span></button><button class="remove-symbol" type="button" data-remove="${esc(s)}" aria-label="${esc(s)} aus der Watchlist entfernen" title="Aus Watchlist entfernen" ${state.watchEditing ? "" : "hidden"}>×</button></div>`;
       })
       .join("") || '<div class="empty-list">Kein Symbol gefunden.</div>';
+  if (focusSymbol) {
+    const selector = focusKind === "remove" ? "[data-remove]" : ".watch-row";
+    const target = [...list.querySelectorAll(selector)].find(
+      (el) => (el.dataset.remove || el.dataset.symbol) === focusSymbol,
+    );
+    target?.focus();
+  }
 }
 function drawMovers() {
   const movers = state.symbols
@@ -623,7 +643,9 @@ function drawMovers() {
     ? movers
         .map((s) => {
           const c = state.changes[s];
-          return `<button class="mover-row" data-symbol="${esc(s)}"><span><b>${esc(s)}</b><small>${esc(names[s] || s)}</small></span><span class="sparkline">${[7, 8, 7, 9, 8, 10].map((n) => `<i style="height:${n}px;background:${c >= 0 ? "var(--green)" : "var(--red)"}"></i>`).join("")}</span><b class="${c >= 0 ? "positive" : "negative"}">${c > 0 ? "+" : ""}${c.toFixed(2)}%</b></button>`;
+          const direction = c > 0 ? "positive" : c < 0 ? "negative" : "neutral";
+          const mark = c > 0 ? "▲" : c < 0 ? "▼" : "•";
+          return `<button class="mover-row" data-symbol="${esc(s)}"><span><b>${esc(s)}</b><small>${esc(names[s] || s)}</small></span><span class="mover-direction ${direction}" aria-label="${c > 0 ? "im Plus" : c < 0 ? "im Minus" : "unverändert"}">${mark}</span><b class="${direction}">${c > 0 ? "+" : ""}${c.toFixed(2)}%</b></button>`;
         })
         .join("")
     : '<div class="briefing-empty"><span>WATCHLIST-MOMENTUM</span><b>Noch keine Kursveränderungen</b><small>Werte erscheinen nach dem Laden von Kursdaten.</small></div>';
@@ -643,13 +665,20 @@ function renderView(view) {
   state.view = view;
   document
     .querySelectorAll(".nav-item")
-    .forEach((b) => b.classList.toggle("active", b.dataset.view === view));
+    .forEach((b) => {
+      const active = b.dataset.view === view;
+      b.classList.toggle("active", active);
+      if (active) b.setAttribute("aria-current", "page");
+      else b.removeAttribute("aria-current");
+    });
   $(".workspace").classList.toggle("splc-mode", view === "splc");
+  $(".workspace").classList.toggle("research-mode", view === "research");
   $("#splc-workspace").hidden = view !== "splc";
   if (view === "copilot") {
     $("#right-column").innerHTML = rightDefault;
     drawMovers();
     renderNews();
+    syncCopilotSymbols();
     openChat();
     return;
   }
@@ -657,6 +686,7 @@ function renderView(view) {
     $("#right-column").innerHTML = rightDefault;
     drawMovers();
     renderNews();
+    syncCopilotSymbols();
     return;
   }
   if (view === "splc") renderSPLC();
@@ -666,6 +696,19 @@ function renderView(view) {
   }
 }
 const rightDefault = $("#right-column").innerHTML;
+function syncCopilotSymbols() {
+  const symbol = state.selected;
+  const prompt = $("#copilot-symbol-prompt");
+  if (prompt) {
+    prompt.textContent = `${symbol} analysieren`;
+    prompt.dataset.prompt = `Was bewegt ${symbol} heute?`;
+  }
+  const riskPrompt = $("#chat-risk-prompt");
+  if (riskPrompt) {
+    riskPrompt.textContent = `Welche Risiken gibt es für ${symbol}?`;
+    riskPrompt.dataset.prompt = `Was sind die wichtigsten Risiken für ${symbol}?`;
+  }
+}
 function matchesEntity(value, symbol) {
   const needle = String(value || "").toUpperCase(),
     candidates = [symbol, names[symbol] || ""].map((v) => v.toUpperCase());
@@ -769,6 +812,7 @@ function selectSymbol(symbol) {
     symbol.replace(/[^A-Z]/g, "").slice(0, 1) || "$";
   $("#ticker-sub").textContent =
     `${symbol} · ${(names[symbol] || symbol).toUpperCase()}`;
+  syncCopilotSymbols();
   const price =
     state.prices[symbol] ?? (demoAllowed() ? seed[symbol] : undefined);
   if (price !== undefined) updateQuote(price);
@@ -1049,6 +1093,7 @@ async function init() {
 }
 
 document.addEventListener("click", (e) => {
+  if (e.target.closest("[data-remove]")) return;
   const interval = e.target.closest("[data-interval]");
   if (interval) {
     if (
@@ -1121,14 +1166,10 @@ document.addEventListener("click", (e) => {
     setTimeout(() => $("#add-input").focus(), 50);
   }
   if (action === "edit-watch") {
-    toast("Symbol auswählen und mit × aus der Liste entfernen.");
-    document.querySelectorAll(".watch-row").forEach((row) => {
-      if (!row.querySelector(".remove-symbol"))
-        row.insertAdjacentHTML(
-          "beforeend",
-          `<span class="remove-symbol" data-remove="${esc(row.dataset.symbol)}">×</span>`,
-        );
-    });
+    state.watchEditing = !state.watchEditing;
+    e.target.closest("[data-action]").textContent =
+      state.watchEditing ? "FERTIG" : "BEARBEITEN";
+    drawWatchlist($("#watch-filter").value);
   }
   if (action === "star") {
     if (!state.symbols.includes(state.selected))
@@ -1151,6 +1192,7 @@ document.addEventListener("click", (e) => {
   }
   if (action === "fullscreen") $(".chart-panel").classList.toggle("expanded");
   if (action === "close-chat") $("#chat-dialog").close();
+  if (action === "close-command") $("#command-dialog").close();
 });
 function runCommand(v) {
   $("#command-dialog").close();
@@ -1163,17 +1205,22 @@ document.addEventListener("click", (e) => {
   const rm = e.target.closest("[data-remove]");
   if (!rm) return;
   const symbol = rm.dataset.remove;
+  const rows = [...document.querySelectorAll("#watch-list .watch-row")];
+  const oldIndex = rows.findIndex((row) => row.nextElementSibling === rm);
   state.symbols = state.symbols.filter((x) => x !== symbol);
   drawWatchlist($("#watch-filter").value);
   persistWatchlist();
   connectStream();
   toast(`${symbol} entfernt`);
+  const remaining = [...document.querySelectorAll("#watch-list .watch-row")];
+  (remaining[Math.min(oldIndex, remaining.length - 1)] || $("#watch-filter")).focus();
 });
 $("#watch-filter").addEventListener("input", (e) =>
   drawWatchlist(e.target.value),
 );
-$("#command-input").addEventListener("keydown", (e) => {
-  if (e.key === "Enter") runCommand(e.target.value);
+$("#command-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  runCommand($("#command-input").value);
 });
 $("#confirm-add").addEventListener("click", (e) => {
   e.preventDefault();
