@@ -130,28 +130,30 @@ let chart,
   resizeObserver;
 function initChart() {
   const el = $("#price-chart");
+  const theme = getComputedStyle(el);
+  const chartColor = (name) => theme.getPropertyValue(`--chart-${name}`).trim();
   chart = createChart(el, {
     width: el.clientWidth || 700,
     height: el.clientHeight || 400,
     layout: {
-      background: { type: ColorType.Solid, color: "#0b1420" },
-      textColor: "#8192a5",
+      background: { type: ColorType.Solid, color: chartColor("bg") },
+      textColor: chartColor("axis"),
       fontFamily: "IBM Plex Mono, monospace",
       fontSize: 10,
     },
-    grid: { vertLines: { color: "#172331" }, horzLines: { color: "#172331" } },
+    grid: { vertLines: { color: chartColor("grid") }, horzLines: { color: chartColor("grid") } },
     crosshair: {
       mode: CrosshairMode.Normal,
-      vertLine: { color: "#53718b", labelBackgroundColor: "#183247" },
-      horzLine: { color: "#53718b", labelBackgroundColor: "#183247" },
+      vertLine: { color: chartColor("cursor"), labelBackgroundColor: chartColor("label") },
+      horzLine: { color: chartColor("cursor"), labelBackgroundColor: chartColor("label") },
     },
     rightPriceScale: {
-      borderColor: "#263748",
+      borderColor: chartColor("edge"),
       scaleMargins: { top: 0.1, bottom: 0.23 },
     },
-    leftPriceScale: { visible: true, borderColor: "#263748" },
+    leftPriceScale: { visible: true, borderColor: chartColor("edge") },
     timeScale: {
-      borderColor: "#263748",
+      borderColor: chartColor("edge"),
       timeVisible: true,
       secondsVisible: false,
       rightOffset: 3,
@@ -173,7 +175,7 @@ function initChart() {
     borderDownColor: "#f06b78",
     wickUpColor: "#31c99a",
     wickDownColor: "#f06b78",
-    priceLineColor: "#6d9fbe",
+    priceLineColor: "#a77a48",
     lastValueVisible: true,
   });
   volumeSeries = chart.addSeries(HistogramSeries, {
