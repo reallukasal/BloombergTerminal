@@ -104,23 +104,23 @@ const esc = (s = "") =>
 
 document.querySelector("#app").innerHTML = `
   <header class="topbar">
-    <a class="brand" href="#"><span class="brand-mark">M</span><span>MARKT<span class="brand-sub">TERMINAL</span></span></a>
+    <a class="brand" href="#"><span class="brand-mark">M</span><span>Markt<span class="brand-sub">terminal</span></span></a>
     <div class="market-state"><i class="live-dot" id="market-dot"></i><span>MARKTDATEN</span><b id="market-mode">DEMO</b><span class="top-divider"></span><span class="clock" id="clock">--:--:-- ET</span></div>
     <div class="top-actions"><button class="icon-btn" aria-label="Suche öffnen" title="Suche (/)" data-action="search"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg></button><button class="profile" id="profile" aria-label="Anmelden" title="Datenanbieter verbinden" data-action="login">↗</button></div>
   </header>
-  <nav class="main-nav" aria-label="Hauptnavigation"><div class="nav-links"><button class="nav-item active" data-view="chart" aria-current="page">MÄRKTE</button><button class="nav-item" data-view="splc">SPLC</button><button class="nav-item" data-view="research">RESEARCH</button><button class="nav-item" data-view="copilot">COPILOT <span class="new-mark">AI</span></button></div><div class="nav-right"><span>US-MÄRKTE</span><span class="session-pill"><i></i> NYSE · NASDAQ</span></div></nav>
+  <nav class="main-nav" aria-label="Hauptnavigation"><div class="nav-links"><button class="nav-item active" data-view="chart" aria-current="page">Märkte</button><button class="nav-item" data-view="splc">Lieferketten</button><button class="nav-item" data-view="research">Research</button><button class="nav-item" data-view="copilot">Copilot</button></div><div class="nav-right"><span>US-MÄRKTE</span><span class="session-pill"><i></i> NYSE · NASDAQ</span></div></nav>
   <main class="workspace">
     <aside class="watch-panel panel"><div class="panel-heading"><div><span class="eyebrow">MARKTÜBERSICHT</span><h2>Watchlist <span id="watch-count">11</span></h2></div><button class="subtle-icon" title="Symbol hinzufügen" aria-label="Symbol hinzufügen" data-action="add">+</button></div><label class="watch-search"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><input id="watch-filter" placeholder="Symbol suchen…" aria-label="Watchlist filtern"><kbd>⌘ K</kbd></label><div class="watch-columns"><span>SYMBOL</span><span>LETZTER KURS</span><span>ÄND. %</span></div><div id="watch-list" class="watch-list"></div><div class="watch-footer"><span><i class="live-dot"></i> KURSE · API / DEMO</span><button data-action="edit-watch">BEARBEITEN</button></div></aside>
     <section class="center-column"><section class="instrument panel"><div class="instrument-top"><div><div class="instrument-name"><span class="instrument-icon" id="ticker-icon">N</span><span id="ticker-title">NVIDIA Corporation</span><span class="venue" id="venue">NASDAQ</span></div><div class="ticker-label" id="ticker-sub">NVDA · NVIDIA CORP.</div></div><button class="star-btn" title="Zur Watchlist hinzufügen" aria-label="Zur Watchlist hinzufügen" data-action="star">☆</button></div><div class="quote-row"><div class="quote-price" id="quote-price">—</div><div class="quote-change" id="quote-change">—</div><time class="quote-meta" id="quote-meta">KURSZEIT —</time><div class="quote-extra"><span>VOLUMEN <b id="quote-volume">—</b></span><span>MARKTKAP. <b id="quote-cap">—</b></span></div></div></section>
     <section class="chart-panel panel"><div class="chart-toolbar"><div class="range-tabs" role="group" aria-label="Chart-Zeitraum">${["1m", "5m", "15m", "1h", "1d", "1w"].map((x, i) => `<button data-interval="${x}" class="${x === "1d" ? "selected" : ""}">${x.toUpperCase()}</button>`).join("")}</div><div class="chart-tools"><button class="tool-btn selected" data-charttype="candle" title="Kerzenchart">▥ <span>KERZEN</span></button><span class="tool-sep"></span><button class="tool-btn" data-action="indicator">＋ <span>INDIKATOREN</span></button><button class="tool-btn" data-action="fullscreen" title="Chart vergrößern">⛶</button></div></div><div class="chart-legend"><span><i class="legend-square up"></i> OPEN <b id="ohlc-o">—</b></span><span><i class="legend-square down"></i> HIGH <b id="ohlc-h">—</b></span><span>LOW <b id="ohlc-l">—</b></span><span>CLOSE <b id="ohlc-c">—</b></span><span class="legend-volume">VOLUME <b id="ohlc-v">—</b></span></div><div class="chart-wrap"><div id="price-chart"></div><div id="chart-empty" class="chart-empty" hidden><span>◌</span><b>Keine Kursdaten verfügbar</b><small>Die Verbindung wird erneut versucht.</small></div></div><div class="chart-foot"><span>Quelle: <b id="chart-source">MARKT-DATEN</b></span><span>Währung: USD</span></div></section>
     <section class="lower-grid"><article class="panel mini-panel"><div class="mini-heading"><div><span class="eyebrow">TECHNISCHE ANALYSE</span><h3>Indikatoren</h3></div></div><div class="indicator-list" id="indicator-list"><button class="indicator-chip active" data-indicator="SMA 20">SMA <span>20</span><b>×</b></button><button class="indicator-chip" data-indicator="SMA 50">SMA <span>50</span><b>+</b></button><button class="indicator-chip" data-indicator="SMA 200">SMA <span>200</span><b>+</b></button><button class="indicator-chip active" data-indicator="RSI 14">RSI <span>14</span><b>×</b></button><button class="indicator-chip" data-indicator="ATR 14">ATR <span>14</span><b>+</b></button><button class="indicator-chip" data-indicator="VWAP">VWAP <b>+</b></button><button class="indicator-chip" data-indicator="QQQ REL">QQQ REL <b>+</b></button></div><div class="indicator-note" id="indicator-values">RSI 14: — · VWAP-Anker: sichtbares Zeitfenster</div></article><article class="panel mini-panel market-snapshot"><div class="mini-heading"><div><span class="eyebrow">MARKTDATEN</span><h3>Letzter Kursbalken</h3></div><span class="as-of" id="as-of-label">—</span></div><div class="stats-grid"><div><span>HOCH</span><b id="stat-high">—</b></div><div><span>TIEF</span><b id="stat-low">—</b></div><div><span>ERÖFFNUNG</span><b id="stat-open">—</b></div><div><span>VORHERIGER SCHLUSS</span><b id="stat-prev">—</b></div></div></article></section></section>
-    <aside class="right-column" id="right-column"><section class="panel movers"><div class="side-heading"><div><span class="eyebrow">MARKT PULS</span><h3>Watchlist-Momentum</h3></div><button class="text-btn" data-view="research">RESEARCH →</button></div><div class="mover-list" id="movers"></div><div class="side-foot">WATCHLIST · KEIN MARKT-SCANNER</div></section><section class="panel news-panel"><div class="side-heading"><div><span class="eyebrow">ÜBERBLICK</span><h3>Markt-Updates</h3></div><button class="text-btn" data-view="research">ALLE →</button></div><div class="news-list" id="news-list"></div></section><section class="panel copilot-card"><div class="copilot-head"><span class="ai-spark">✳</span><div><b>MARKT COPILOT</b><span>KI-gestützte Marktanalyse</span></div><span class="beta">BETA</span></div><div class="prompt-pills"><button data-prompt="Fasse die heutige Marktbewegung zusammen.">Tagesausblick</button><button id="copilot-symbol-prompt" data-prompt="Was bewegt ${state.selected} heute?">${state.selected} analysieren</button></div><button class="ask-btn" data-view="copilot">FRAGE STELLEN <span>→</span></button></section></aside>
+    <aside class="right-column" id="right-column"><section class="panel movers"><div class="side-heading"><div><span class="eyebrow">MARKT PULS</span><h3>Watchlist-Momentum</h3></div><button class="text-btn" data-view="research">RESEARCH →</button></div><div class="mover-list" id="movers"></div><div class="side-foot">WATCHLIST · KEIN MARKT-SCANNER</div></section><section class="panel news-panel"><div class="side-heading"><div><span class="eyebrow">ÜBERBLICK</span><h3>Markt-Updates</h3></div><button class="text-btn" data-view="research">ALLE →</button></div><div class="news-list" id="news-list"></div></section><section class="panel copilot-card"><div class="copilot-head"><span class="ai-spark">✳</span><div><b>Markt Copilot</b><span>KI-gestützte Marktanalyse</span></div><span class="beta">BETA</span></div><div class="prompt-pills"><button data-prompt="Fasse die heutige Marktbewegung zusammen.">Tagesausblick</button><button id="copilot-symbol-prompt" data-prompt="Was bewegt ${state.selected} heute?">${state.selected} analysieren</button></div><button class="ask-btn" data-view="copilot">Frage stellen <span>→</span></button></section></aside>
     <section class="splc-workspace" id="splc-workspace" hidden></section>
   </main>
   <footer class="statusbar"><div><span class="status-led" id="connection-dot" aria-hidden="true"></span><span id="connection-label">DEMO-DATEN · LOKAL</span><span class="status-divider"></span>KEIN HANDELSMODUL</div><div><span>NYSE</span><b>09:30–16:00 ET</b><span class="status-divider"></span><span>NASDAQ</span><b>09:30–16:00 ET</b></div><div><span>MARKT-DATEN FÜR INFORMATIONEN</span><span class="status-divider"></span>© 2025 MARKT TERMINAL</div></footer>
   <div class="toast" id="toast" role="status"></div><dialog id="command-dialog" class="command-dialog"><form id="command-form"><div class="command-title"><span class="brand-mark">M</span><b>Terminal-Befehl</b><kbd>ESC</kbd></div><div class="command-input-wrap"><span>›</span><input id="command-input" autocomplete="off" placeholder="Symbol oder Befehl eingeben…" aria-label="Terminal-Befehl"></div><div class="command-hints"><span>BEISPIELE</span><button type="button" data-command="NVDA">NVDA</button><button type="button" data-command="QQQ">QQQ</button><button type="button" data-command="BTC/USD">BTC/USD</button><button type="button" data-command="RESEARCH">RESEARCH</button></div><button class="dialog-close" type="button" data-action="close-command" aria-label="Schließen">×</button></form></dialog>
   <dialog id="add-dialog" class="small-dialog"><form method="dialog"><h3>Symbol zur Watchlist</h3><p>Gib ein Börsensymbol ein, zum Beispiel AAPL oder BTC/USD.</p><input id="add-input" placeholder="SYMBOL" aria-label="Börsensymbol"><div class="dialog-actions"><button class="secondary-btn" value="cancel">ABBRECHEN</button><button class="primary-btn" id="confirm-add" value="default">HINZUFÜGEN</button></div><button class="dialog-close" value="cancel" aria-label="Schließen">×</button></form></dialog>
-  <dialog id="chat-dialog" class="chat-dialog"><div class="chat-shell"><div class="chat-top"><div><span class="ai-spark">✳</span><b>MARKT COPILOT</b><span class="beta">BETA</span></div><button class="dialog-close" data-action="close-chat" aria-label="Schließen">×</button></div><div class="chat-context">KONTEXT <b id="chat-context">NVDA · 1D</b></div><div class="chat-body" id="chat-body"><div class="chat-welcome"><span class="ai-spark">✳</span><b>Was möchtest du über die Märkte wissen?</b><p>Ich kann Kurse einordnen, Unternehmensmeldungen zusammenfassen und Kennzahlen erklären.</p><button data-prompt="Fasse die heutige Marktbewegung zusammen.">Fasse die heutige Marktbewegung zusammen</button><button id="chat-risk-prompt" data-prompt="Was sind die wichtigsten Risiken für ${state.selected}?">Welche Risiken gibt es für ${state.selected}?</button></div></div><form class="chat-form" id="chat-form"><input id="chat-input" placeholder="Frage zu Märkten oder Symbolen…" aria-label="Nachricht an Markt Copilot"><button aria-label="Senden">↑</button></form><div class="chat-disclaimer">KI-Antworten können Fehler enthalten. Keine Anlageberatung.</div></div></dialog>
+  <dialog id="chat-dialog" class="chat-dialog"><div class="chat-shell"><div class="chat-top"><div><span class="ai-spark">✳</span><b>Markt Copilot</b><span class="beta">BETA</span></div><button class="dialog-close" data-action="close-chat" aria-label="Schließen">×</button></div><div class="chat-context">KONTEXT <b id="chat-context">NVDA · 1D</b></div><div class="chat-body" id="chat-body"><div class="chat-welcome"><span class="ai-spark">✳</span><b>Was möchtest du über die Märkte wissen?</b><p>Ich kann Kurse einordnen, Unternehmensmeldungen zusammenfassen und Kennzahlen erklären.</p><button data-prompt="Fasse die heutige Marktbewegung zusammen.">Fasse die heutige Marktbewegung zusammen</button><button id="chat-risk-prompt" data-prompt="Was sind die wichtigsten Risiken für ${state.selected}?">Welche Risiken gibt es für ${state.selected}?</button></div></div><form class="chat-form" id="chat-form"><input id="chat-input" placeholder="Frage zu Märkten oder Symbolen…" aria-label="Nachricht an Markt Copilot"><button aria-label="Senden">↑</button></form><div class="chat-disclaimer">KI-Antworten können Fehler enthalten. Keine Anlageberatung.</div></div></dialog>
 `;
 
 let chart,
@@ -169,13 +169,13 @@ function initChart() {
     },
   });
   candles = chart.addSeries(CandlestickSeries, {
-    upColor: "#31c99a",
-    downColor: "#f06b78",
-    borderUpColor: "#31c99a",
-    borderDownColor: "#f06b78",
-    wickUpColor: "#31c99a",
-    wickDownColor: "#f06b78",
-    priceLineColor: "#a77a48",
+    upColor: "#0b8660",
+    downColor: "#c83755",
+    borderUpColor: "#0b8660",
+    borderDownColor: "#c83755",
+    wickUpColor: "#0b8660",
+    wickDownColor: "#c83755",
+    priceLineColor: "#496da3",
     lastValueVisible: true,
   });
   volumeSeries = chart.addSeries(HistogramSeries, {
@@ -187,35 +187,35 @@ function initChart() {
   });
   indicatorSeries = {
     "SMA 20": chart.addSeries(LineSeries, {
-      color: "#dca94c",
+      color: "#986218",
       lineWidth: 1,
       priceLineVisible: false,
       lastValueVisible: false,
       crosshairMarkerVisible: false,
     }),
     "SMA 50": chart.addSeries(LineSeries, {
-      color: "#6fa7e7",
+      color: "#3769ae",
       lineWidth: 1,
       priceLineVisible: false,
       lastValueVisible: false,
       crosshairMarkerVisible: false,
     }),
     "SMA 200": chart.addSeries(LineSeries, {
-      color: "#bd85dc",
+      color: "#7b4ea5",
       lineWidth: 1,
       priceLineVisible: false,
       lastValueVisible: false,
       crosshairMarkerVisible: false,
     }),
     VWAP: chart.addSeries(LineSeries, {
-      color: "#e48953",
+      color: "#ac4b32",
       lineWidth: 1,
       priceLineVisible: false,
       lastValueVisible: false,
       crosshairMarkerVisible: false,
     }),
     "QQQ REL": chart.addSeries(LineSeries, {
-      color: "#79c9c4",
+      color: "#197c72",
       lineWidth: 1,
       priceLineVisible: false,
       lastValueVisible: false,
@@ -223,7 +223,7 @@ function initChart() {
       priceScaleId: "left",
     }),
     "ASSET REL": chart.addSeries(LineSeries, {
-      color: "#e8d28b",
+      color: "#736426",
       lineWidth: 1,
       priceLineVisible: false,
       lastValueVisible: false,
@@ -330,7 +330,7 @@ async function loadBars() {
       time: b.time,
       value: b.volume || 0,
       color:
-        b.close >= b.open ? "rgba(49,196,141,.28)" : "rgba(238,102,117,.28)",
+        b.close >= b.open ? "rgba(11,134,96,.2)" : "rgba(200,55,85,.2)",
     })),
   );
   applyIndicators();
@@ -999,8 +999,8 @@ function connectStream() {
                   value: bar.volume || 0,
                   color:
                     bar.close >= bar.open
-                      ? "rgba(49,196,141,.28)"
-                      : "rgba(238,102,117,.28)",
+                      ? "rgba(11,134,96,.2)"
+                      : "rgba(200,55,85,.2)",
                 });
                 drawWatchlist($("#watch-filter").value);
                 drawMovers();
